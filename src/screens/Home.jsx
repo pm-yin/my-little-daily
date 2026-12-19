@@ -45,10 +45,10 @@ export default function Home() {
           <button className="icon-btn" aria-label="設定" onClick={() => { play('switch'); open('settings'); }}><img src={art('icon_settings')} alt="" /></button>
           <button className="icon-btn" aria-label="和小生物拍照" onClick={() => { play('switch'); open('photo'); }}><img src={art('icon_camera')} alt="" /></button>
           <button className="icon-btn" aria-label="做點心餵牠" onClick={() => { play('switch'); open('feed'); }}>
-            {/* a cookie in the same brown line style as the other icons */}
-            <svg viewBox="0 0 24 24" width="62%" height="62%" aria-hidden="true">
-              <path d="M12 2.6a9.4 9.4 0 1 0 9.3 10.8 3 3 0 0 1-3.6-3.3 3 3 0 0 1-3.1-3.6A3 3 0 0 1 12 2.6Z" fill="#f2c48d" stroke="#5a3a2e" strokeWidth="1.6" strokeLinejoin="round" />
-              <circle cx="8.4" cy="10" r="1.3" fill="#5a3a2e" /><circle cx="11.6" cy="15.6" r="1.3" fill="#5a3a2e" /><circle cx="7.6" cy="15" r="0.9" fill="#5a3a2e" /><circle cx="15.8" cy="15.8" r="0.9" fill="#5a3a2e" />
+            {/* a bitten cookie, brown line only, like the other icons */}
+            <svg viewBox="0 0 24 24" width="58%" height="58%" aria-hidden="true" fill="none" stroke="#5a3a2e" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 3a9 9 0 1 0 9 9.6 2.6 2.6 0 0 1-3.2-2.8 2.6 2.6 0 0 1-2.9-3.1A2.6 2.6 0 0 1 12 3Z" />
+              <path d="M8.3 9.6h.01M11.5 15.6h.01M7.7 14.8h.01M15.6 15.4h.01M12.4 11.4h.01" strokeWidth="2.4" />
             </svg>
           </button>
         </div>
