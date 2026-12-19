@@ -311,7 +311,6 @@ export default function JellyCreature({ pet, width = 6, face = null, say, onTap,
     if (quick) {
       const s = sim.current;
       if (s) for (let i = 0; i < s.vy.length; i++) s.vy[i] -= 1.1 * Math.max(0, 0.95 - s.ry[i]);  // stretch up, then wobble
-      emit('flower', d.u, d.v);
       if (state.current.asleep) perform('hop', [['surprise', 0]], null, 1.2);
       else { const [n, f, part] = pick(TAP_REACTIONS); perform(n, f, part); }
       play('touch'); haptic(); cb.current.onTap?.();

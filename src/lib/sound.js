@@ -26,7 +26,7 @@ export function music(track) {
   if (!bgm) { bgm = new Audio(); bgm.loop = true; }
   const src = `${import.meta.env.BASE_URL}sfx/${track}.mp3`;
   if (!bgm.src.endsWith(src)) { bgm.src = src; bgm.volume = volumes.bgm; }
-  if (unlocked && volumes.bgm > 0) bgm.play().catch(() => {});
+  if (unlocked && volumes.bgm > 0 && !document.hidden) bgm.play().catch(() => {});
 }
 
 // Browsers only allow audio after the first touch.
@@ -34,4 +34,17 @@ export function unlockAudio() {
   if (unlocked) return;
   unlocked = true;
   music(bgmTrack);
+}
+
+// Leaving the app (home screen, app switcher, locked phone) pauses the music; coming back resumes it.
+// iOS home-screen web apps otherwise keep playing in the background.
+function onVisibility() {
+  if (!bgm) return;
+  if (document.hidden) bgm.pause();
+  else if (unlocked && volumes.bgm > 0) bgm.play().catch(() => {});
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', onVisibility);
+  window.addEventListener('pagehide', () => bgm?.pause());
+  window.addEventListener('pageshow', onVisibility);
 }

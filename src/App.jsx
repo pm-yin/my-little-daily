@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { AppProvider, useApp } from './lib/store';
 import { todayTasks } from './lib/game';
 import { TabBar } from './components/ui';
+import TouchFx from './components/TouchFx';
 import { unlockAudio, music } from './lib/sound';
 import Onboarding from './screens/Onboarding';
 import Home, { LetterSheet, StatusSheet } from './screens/Home';
@@ -19,7 +20,7 @@ function Shell() {
   const { save, tab, flows, sheet, toast } = useApp();
   useEffect(() => { music(tab === 'wall' ? 'bgm_flower' : 'bgm_main'); }, [tab]);
   if (!save) return <div className="app" />;
-  if (!save.onboarded) return <div className="app" onPointerDown={unlockAudio}><Onboarding /></div>;
+  if (!save.onboarded) return <div className="app" onPointerDown={unlockAudio}><Onboarding /><TouchFx /></div>;
 
   const Tab = TABS[tab];
   const Top = sheet && SHEETS[sheet.name];
@@ -32,6 +33,7 @@ function Shell() {
       {flows.map((f, i) => { const F = FLOWS[f.name]; return <F key={i + f.name} params={f.params} />; })}
       {Top && <Top {...sheet.params} />}
       {toast && <div className="toast">{toast}</div>}
+      <TouchFx />
     </div>
   );
 }
