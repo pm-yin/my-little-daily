@@ -1,0 +1,14 @@
+{
+  "appId": "com.mylittledaily.app",
+  "appName": "每天一點點",
+  "webDir": "dist",
+  "backgroundColor": "#fff6ed",
+  "ios": {
+    "contentInset": "never"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "iconColor": "#F9A98E"
+    }
+  }
+}
