@@ -80,7 +80,7 @@ export default function FeedScene({ pet, food, bites: BITES = 3, full = false, o
       d.width = c.width; d.height = c.height;
       d.getContext('2d').drawImage(c, 0, 0);
       const r = scene.current.getBoundingClientRect();
-      setPos({ x: r.width * 0.72, y: r.height * 0.26 });
+      setPos({ x: r.width * 0.7, y: r.height * 0.3 });
       setReady(true);
       lastMove.current = performance.now();
       if (full) setSay('我好飽喔……只吃一小口就好');
