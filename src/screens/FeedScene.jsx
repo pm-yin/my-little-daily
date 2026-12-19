@@ -22,6 +22,22 @@ function loadImg(src) {
   return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; });
 }
 
+// Fill every hole the outside can't reach, so an outline drawing is cut out as one solid piece
+// of card (the inside shows as plain card) instead of a thin ring.
+function solidify(g, W, H) {
+  const img = g.getImageData(0, 0, W, H), d = img.data;
+  const out = new Uint8Array(W * H), stack = [];
+  const push = (x, y) => { const k = y * W + x; if (!out[k] && d[k * 4 + 3] < 128) { out[k] = 1; stack.push(k); } };
+  for (let x = 0; x < W; x++) { push(x, 0); push(x, H - 1); }
+  for (let y = 0; y < H; y++) { push(0, y); push(W - 1, y); }
+  while (stack.length) {
+    const k = stack.pop(), x = k % W, y = (k - x) / W;
+    if (x > 0) push(x - 1, y); if (x < W - 1) push(x + 1, y); if (y > 0) push(x, y - 1); if (y < H - 1) push(x, y + 1);
+  }
+  for (let k = 0; k < W * H; k++) if (!out[k] && d[k * 4 + 3] < 255) { d[k * 4] = 255; d[k * 4 + 1] = 250; d[k * 4 + 2] = 241; d[k * 4 + 3] = 255; }
+  g.putImageData(img, 0, 0);
+}
+
 // Drawing (transparent PNG) -> cardboard canvas: trimmed, white paper border, darker layers below for thickness.
 async function makeCardboard(src) {
   const im = await loadImg(src);
@@ -40,6 +56,7 @@ async function makeCardboard(src) {
   for (let i = 0; i < 24; i++) { const ang = i / 24 * Math.PI * 2; sg.drawImage(t, x0, y0, w, h, m + Math.cos(ang) * EDGE, m + Math.sin(ang) * EDGE, w, h); }
   sg.drawImage(t, x0, y0, w, h, m, m, w, h);
   sg.globalCompositeOperation = 'source-in'; sg.fillStyle = '#fffaf1'; sg.fillRect(0, 0, W, H);
+  solidify(sg, W, H);
   const side = document.createElement('canvas'); side.width = W; side.height = H;
   const dg = side.getContext('2d'); dg.drawImage(sil, 0, 0);
   dg.globalCompositeOperation = 'source-in'; dg.fillStyle = '#c9ae8f'; dg.fillRect(0, 0, W, H);

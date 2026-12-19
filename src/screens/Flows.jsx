@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../lib/store';
 import { MOODS, PAINT_COLORS, shortDate, newDay, feedOutcome, HUNGRY_BELOW } from '../lib/game';
-import { DrawPad, Flow, Palette } from '../components/ui';
+import { DrawPad, DrawTools, Flow, Palette } from '../components/ui';
 import { art } from '../lib/art';
 import { bakeCreature, CREATURE_W, CREATURE_H } from '../lib/creatureArt';
 import FeedScene from './FeedScene';
@@ -19,6 +19,7 @@ export function PaintFlow({ params }) {
   const [color, setColor] = useState(PAINT_COLORS[0]);
   const [size, setSize] = useState(26);
   const [opacity, setOpacity] = useState(0.7);
+  const [tool, setTool] = useState('pen');
   const base = MOODS[day.mood]?.color;
 
   if (!day.finished) {
@@ -50,14 +51,10 @@ export function PaintFlow({ params }) {
         <div style={{ position: 'relative', width: '8rem', height: `${8 * 945 / 890}rem`, maxHeight: '100%' }}>
           <img src={art('flower_hydrangea')} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} draggable="false" />
           {base && !day.flower?.painted && <div style={{ position: 'absolute', inset: 0, background: base, opacity: .75, WebkitMask: `url(${MASK}) center / 100% 100% no-repeat`, mask: `url(${MASK}) center / 100% 100% no-repeat`, mixBlendMode: 'multiply' }} />}
-          <DrawPad padRef={pad} color={color} size={size} opacity={opacity} maskUrl={MASK} initial={day.flower?.painted} style={{ position: 'absolute', inset: 0 }} />
+          <DrawPad padRef={pad} color={color} size={size} opacity={opacity} tool={tool} maskUrl={MASK} initial={day.flower?.painted} style={{ position: 'absolute', inset: 0 }} />
         </div>
       </div>
-      <div style={{ display: 'flex', justifyContent: 'center', gap: '0.3rem', padding: '0.15rem 0' }}>
-        <button className="square-btn" aria-label="復原" onClick={() => { play('click'); pad.current.undo(); }}>↶</button>
-        <button className="square-btn" aria-label="重做" onClick={() => { play('click'); pad.current.redo(); }}>↷</button>
-        <button className="square-btn" aria-label="清除" onClick={() => { play('discard'); pad.current.clear(); }}>⟲</button>
-      </div>
+      <div style={{ padding: '0.15rem 0' }}><DrawTools pad={pad} tool={tool} onTool={setTool} colorDot={color} /></div>
       <div style={{ background: 'var(--paper)', borderRadius: '0.6rem 0.6rem 0 0', padding: '0.3rem 0.5rem 0.1rem', boxShadow: '0 -0.04rem 0.15rem rgba(0,0,0,.05)' }}>
         <Palette colors={PAINT_COLORS} value={color} onChange={setColor} />
         <label className="slider" style={{ marginTop: '0.2rem' }}><span>大小</span><input type="range" min="6" max="60" value={size} onChange={e => setSize(+e.target.value)} /><span>{size}</span></label>
@@ -72,6 +69,9 @@ export function FeedFlow() {
   const { save, update, updateDay, today, back } = useApp();
   const [step, setStep] = useState('intro'); // intro -> draw -> eating -> done
   const [color, setColor] = useState(PAINT_COLORS[1]);
+  const [tool, setTool] = useState('pen');
+  const [size, setSize] = useState(22);
+  const [opacity, setOpacity] = useState(1);
   const [food, setFood] = useState(null);
   const [outcome] = useState(() => feedOutcome(save.stats, save.days[today]?.feeds || 0));
   const pad = useRef(null);
@@ -108,19 +108,20 @@ export function FeedFlow() {
   }
   if (step === 'draw') {
     return (
-      <Flow title="製作一份食物給牠" sub="在紙上畫下食物吧！" onBack={() => setStep('intro')}
+      <Flow title="製作一份食物給牠" sub="畫好輪廓後，用油漆桶把它填滿顏色吧！" onBack={() => setStep('intro')}
         actions={<>
           <button className="btn btn-ghost" onClick={() => { play('back'); setStep('intro'); }}>上一步</button>
           <button className="btn btn-primary" onClick={submit}>送出</button>
         </>}>
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '0.25rem', minHeight: 0 }}>
-          <DrawPad padRef={pad} color={color} size={22} background="#fffaf2" initial={food || undefined}
-            style={{ width: '8.6rem', height: '8.6rem', borderRadius: '0.25rem', boxShadow: 'var(--shadow), inset 0 0 0 0.03rem #ead8c4' }} />
-          <div style={{ display: 'flex', gap: '0.25rem' }}>
-            <button className="square-btn" aria-label="復原" onClick={() => pad.current.undo()}>↶</button>
-            <button className="square-btn" aria-label="清除" onClick={() => { play('discard'); pad.current.clear(); }}>⟲</button>
-          </div>
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '0.16rem', minHeight: 0 }}>
+          <DrawPad padRef={pad} color={color} size={size} opacity={opacity} tool={tool} background="#fffaf2" initial={food || undefined}
+            style={{ width: '8.8rem', height: '8.8rem', flex: 'none', borderRadius: '0.25rem', boxShadow: 'var(--shadow), inset 0 0 0 0.03rem #ead8c4' }} />
+          <DrawTools pad={pad} tool={tool} onTool={setTool} colorDot={color} />
           <Palette colors={PAINT_COLORS} value={color} onChange={setColor} />
+          <div style={{ width: '8.8rem' }}>
+            <label className="slider"><span>大小</span><input type="range" min="4" max="60" value={size} onChange={e => setSize(+e.target.value)} /><span>{size}</span></label>
+            <label className="slider"><span>濃淡</span><input type="range" min="0.1" max="1" step="0.05" value={opacity} onChange={e => setOpacity(+e.target.value)} /><span>{Math.round(opacity * 100)}%</span></label>
+          </div>
         </div>
       </Flow>
     );

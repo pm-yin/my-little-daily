@@ -9,7 +9,7 @@ export const BELLY_COLORS = ['#F7D0B8', '#FFE5F4', '#FFFA96', '#BDFF96', '#96D0F
 export const BLUSH_COLORS = ['#F7D0B8', '#F58297', '#FFFA96', '#BDFF96', '#96D0FF', '#CE96FF'];
 
 // Paint palette (the 8 dots on the painting / feeding pages)
-export const PAINT_COLORS = ['#FF3B3F', '#FF8C2A', '#FFCC00', '#34C759', '#00C2CF', '#0A84FF', '#C936E0', '#FF2D55'];
+export const PAINT_COLORS = ['#FF3B3F', '#FF8C2A', '#FFCC00', '#34C759', '#00C2CF', '#0A84FF', '#C936E0', '#FF2D55', '#6B4433'];
 
 // A day's mood decides the colour its flower starts with.
 export const MOODS = {
