@@ -10,7 +10,6 @@ import { tap as haptic } from '../lib/platform';
 // time the food touches it: the bite is cut out of your drawing and crumbs fall. Three bites and
 // it's gone. "直接餵牠" does the same without dragging.
 
-const BITES = 3;
 const FOOD_W = 2.8;          // rem
 const THICK = 9;             // cardboard thickness, px at the 256 px drawing size
 const EDGE = 7;              // white paper border around the drawing
@@ -52,7 +51,8 @@ async function makeCardboard(src) {
   return c;
 }
 
-export default function FeedScene({ pet, food, onFinished }) {
+// bites: how many bites it takes; full: it is already full (one nibble, then it stops)
+export default function FeedScene({ pet, food, bites: BITES = 3, full = false, onFinished }) {
   const scene = useRef(null);
   const cv = useRef(null);
   const video = useRef(null);
@@ -83,9 +83,10 @@ export default function FeedScene({ pet, food, onFinished }) {
       setPos({ x: r.width * 0.72, y: r.height * 0.26 });
       setReady(true);
       lastMove.current = performance.now();
+      if (full) setSay('我好飽喔……只吃一小口就好');
     });
     return () => { alive = false; };
-  }, [food, pet]);
+  }, [food, pet, full]);
 
   // camera background (optional)
   useEffect(() => {
@@ -107,7 +108,7 @@ export default function FeedScene({ pet, food, onFinished }) {
       if (m && f) api.current.perform('look', [[f.left + f.width / 2 < m.x ? 'lookL' : 'lookR', 0]], null, 0.6);
     }, 1000);
     return () => clearInterval(id);
-  }, [ready]);
+  }, [ready, BITES]);
 
   // at = the food centre (client px) when it is ahead of what is drawn, e.g. while dragging
   const geometry = at => {
@@ -169,7 +170,15 @@ export default function FeedScene({ pet, food, onFinished }) {
     const last = n >= BITES;
     play('eat'); haptic();
     api.current.perform('chomp', CHEW, null, 0.15);
-    cutBite(f, m, last);
+    cutBite(f, m, last && !full);   // full: the rest of the food is left over
+    if (full) {
+      setTimeout(() => {
+        api.current?.perform('shake', [['nervous', 0]], null, 1.2);
+        setSay('吃不下了～肚子好撐');
+        setTimeout(onFinished, 1600);
+      }, 950);
+      return;
+    }
     if (!last) {
       // the food bounces back a little; bring it again for the next bite
       const sr = scene.current.getBoundingClientRect();
@@ -235,10 +244,10 @@ export default function FeedScene({ pet, food, onFinished }) {
         ? <video ref={video} autoPlay playsInline muted className="feed-bg" />
         : <div className="feed-bg" style={{ backgroundImage: `url(${art('bg_living')})` }} />}
       <div className="feed-creature">
-        <JellyCreature pet={pet} width={5.4} face={near ? 'aah' : null} say={say} apiRef={api} idle={false} />
+        <JellyCreature pet={pet} width={5.4} face={near ? (full ? 'nervous' : 'aah') : null} say={say} apiRef={api} idle={false} />
       </div>
       <canvas ref={cv} aria-label="你畫的食物，拖到小生物嘴邊" role="img"
-        className={`feed-food ${moving ? 'moving' : ''} ${ready && !done ? '' : 'hidden'}`}
+        className={`feed-food ${moving ? 'moving' : ''} ${ready && !(done && !full) ? '' : 'hidden'} ${done && full ? 'left-over' : ''}`}
         style={pos ? { left: pos.x, top: pos.y, width: `${FOOD_W}rem` } : { visibility: 'hidden' }}
         {...handlers} />
       {crumbs.map(c => <span key={c.id} className="crumb" style={{ left: c.x, top: c.y, width: c.size, height: c.size, background: c.color, '--dx': `${c.dx}px` }} />)}

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../lib/store';
-import { MOODS, PAINT_COLORS, shortDate, newDay } from '../lib/game';
+import { MOODS, PAINT_COLORS, shortDate, newDay, feedOutcome, HUNGRY_BELOW } from '../lib/game';
 import { DrawPad, Flow, Palette } from '../components/ui';
 import { art } from '../lib/art';
 import { bakeCreature, CREATURE_W, CREATURE_H } from '../lib/creatureArt';
@@ -73,7 +73,10 @@ export function FeedFlow() {
   const [step, setStep] = useState('intro'); // intro -> draw -> eating -> done
   const [color, setColor] = useState(PAINT_COLORS[1]);
   const [food, setFood] = useState(null);
+  const [outcome] = useState(() => feedOutcome(save.stats, save.days[today]?.feeds || 0));
   const pad = useRef(null);
+  const name = save.pet.name;
+  const hungry = save.stats.fullness < HUNGRY_BELOW;
 
   const submit = () => {
     if (pad.current.isEmpty()) return;
@@ -81,14 +84,18 @@ export function FeedFlow() {
     setStep('eating'); play('click'); tap();
   };
   const finished = () => {
-    update(s => { s.stats.fullness = Math.min(100, s.stats.fullness + 40); s.stats.health = Math.min(100, s.stats.health + 3); s.stats.intimacy = Math.min(100, s.stats.intimacy + 3); return s; });
-    updateDay(today, d => { d.fedAt = Date.now(); });
+    const o = outcome;
+    update(s => {
+      for (const k of ['fullness', 'intimacy', 'mood', 'health']) s.stats[k] = Math.min(100, s.stats[k] + o[k]);
+      return s;
+    });
+    updateDay(today, d => { d.fedAt = Date.now(); d.feeds = (d.feeds || 0) + 1; });
     setStep('done');
   };
 
   if (step === 'intro') {
     return (
-      <Flow title="今日一點點" sub={`${save.pet.name}好像有點餓了…`}
+      <Flow title={hungry ? '今日一點點' : '做點心給牠'} sub={hungry ? `${name}好像有點餓了…` : outcome.full ? `${name}現在很飽，還要餵嗎？` : `${name}嘴饞了，做點好吃的吧`}
         actions={<>
           <button className="btn btn-ghost" onClick={back}>等等再說</button>
           <button className="btn btn-primary" onClick={() => { play('click'); setStep('draw'); }}>做一份食物</button>
@@ -119,11 +126,15 @@ export function FeedFlow() {
     );
   }
   return (
-    <Flow title={step === 'done' ? '太棒了！' : '開動囉～'} sub={step === 'done' ? null : `${save.pet.name}在等你餵牠`}
+    <Flow title={step !== 'done' ? '開動囉～' : outcome.full ? '吃不下了～' : '太棒了！'} sub={step === 'done' ? null : `${name}在等你餵牠`}
       onBack={step === 'done' ? back : () => setStep('draw')}
-      actions={step === 'done' && <button className="btn btn-primary" onClick={() => { play('click'); back(); }}>完成任務</button>}>
-      <FeedScene pet={save.pet} food={food} onFinished={finished} />
-      {step === 'done' && <p style={{ textAlign: 'center', fontSize: '0.4rem', margin: '0.2rem' }}>牠很喜歡你做的食物！飽足感 +40</p>}
+      actions={step === 'done' && <button className="btn btn-primary" onClick={() => { play('click'); back(); }}>{hungry ? '完成任務' : '回到小屋'}</button>}>
+      <FeedScene pet={save.pet} food={food} bites={outcome.bites} full={outcome.full} onFinished={finished} />
+      {step === 'done' && (
+        <p style={{ textAlign: 'center', fontSize: '0.4rem', margin: '0.2rem' }}>
+          {outcome.full ? `${name}只咬了一小口就飽了。親密度 +${outcome.intimacy}` : `牠很喜歡你做的食物！飽足感 +${outcome.fullness}・親密度 +${outcome.intimacy}`}
+        </p>
+      )}
     </Flow>
   );
 }

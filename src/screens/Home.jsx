@@ -3,6 +3,7 @@ import { useApp } from '../lib/store';
 import { STAT_KEYS, HUNGRY_BELOW, headerDate, todayTasks, newDay } from '../lib/game';
 import { Sheet } from '../components/ui';
 import JellyCreature from '../components/Jelly';
+import Wander from '../components/Wander';
 import { art } from '../lib/art';
 import { play } from '../lib/sound';
 
@@ -43,11 +44,23 @@ export default function Home() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.22rem' }}>
           <button className="icon-btn" aria-label="設定" onClick={() => { play('switch'); open('settings'); }}><img src={art('icon_settings')} alt="" /></button>
           <button className="icon-btn" aria-label="和小生物拍照" onClick={() => { play('switch'); open('photo'); }}><img src={art('icon_camera')} alt="" /></button>
+          <button className="icon-btn" aria-label="做點心餵牠" onClick={() => { play('switch'); open('feed'); }}>
+            {/* a cookie in the same brown line style as the other icons */}
+            <svg viewBox="0 0 24 24" width="62%" height="62%" aria-hidden="true">
+              <path d="M12 2.6a9.4 9.4 0 1 0 9.3 10.8 3 3 0 0 1-3.6-3.3 3 3 0 0 1-3.1-3.6A3 3 0 0 1 12 2.6Z" fill="#f2c48d" stroke="#5a3a2e" strokeWidth="1.6" strokeLinejoin="round" />
+              <circle cx="8.4" cy="10" r="1.3" fill="#5a3a2e" /><circle cx="11.6" cy="15.6" r="1.3" fill="#5a3a2e" /><circle cx="7.6" cy="15" r="0.9" fill="#5a3a2e" /><circle cx="15.8" cy="15.8" r="0.9" fill="#5a3a2e" />
+            </svg>
+          </button>
         </div>
       </header>
 
-      <div style={{ position: 'relative', flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', paddingBottom: '1.6rem' }}>
-        <JellyCreature pet={save.pet} width={7.4} face={face} say={say} onTap={onTap} onPet={onPet} onAnnoyed={onAnnoyed} onDizzy={() => speak('頭好暈……')} />
+      <div style={{ position: 'relative', flex: 1 }}>
+        {/* it floats around the room by itself; asleep or hungry it stays in the middle */}
+        <div style={{ position: 'absolute', inset: '0 0 1.6rem 0' }}>
+          <Wander active={!face}>
+            <JellyCreature pet={save.pet} width={7.4} face={face} say={say} onTap={onTap} onPet={onPet} onAnnoyed={onAnnoyed} onDizzy={() => speak('頭好暈……')} />
+          </Wander>
+        </div>
       </div>
 
       {/* thumb zone: letter + status on the right, above the tab bar */}

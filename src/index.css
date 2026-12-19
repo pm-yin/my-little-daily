@@ -181,6 +181,7 @@ img { -webkit-user-drag: none; user-select: none; }
 .feed-food { position: absolute; transform: translate(-50%, -50%); cursor: grab; touch-action: none; z-index: 5;
   filter: drop-shadow(0 0.12rem 0.1rem rgba(60, 40, 30, .3)); transition: left .45s cubic-bezier(.3,1.3,.5,1), top .45s cubic-bezier(.3,1.3,.5,1); animation: food-bob 2.4s ease-in-out infinite; }
 .feed-food.moving { transition: none; animation: none; transform: translate(-50%, -50%) scale(1.08) rotate(-4deg); cursor: grabbing; }
+.feed-food.left-over { pointer-events: none; animation: none; }
 .feed-food.hidden { opacity: 0; pointer-events: none; transition: opacity .3s; }
 @keyframes food-bob { 50% { transform: translate(-50%, calc(-50% - 0.12rem)) rotate(3deg); } }
 .crumb { position: absolute; border-radius: 30%; z-index: 6; pointer-events: none; animation: crumb-fall 1.2s cubic-bezier(.3,.1,.7,1) forwards; }

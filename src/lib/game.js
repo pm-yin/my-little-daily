@@ -32,6 +32,16 @@ export const STAT_KEYS = [
 
 export const FULLNESS_DROP_PER_HOUR = 2;   // Unity used 10/hr, which empties in 7h; 2/hr ≈ 1 meal a day
 export const HUNGRY_BELOW = 60;
+export const FULL_AT = 90;            // at or above this it is too full to eat more than a nibble
+
+// Feeding can happen any time. Every meal raises affection (more for the first few of the day);
+// a full creature takes one small bite and stops.
+export function feedOutcome(stats, feedsToday = 0) {
+  const full = stats.fullness >= FULL_AT;
+  if (full) return { full, bites: 1, fullness: 5, intimacy: 1, mood: 1, health: 0 };
+  const fresh = feedsToday < 3;
+  return { full, bites: 3, fullness: 40, intimacy: fresh ? 3 : 1, mood: fresh ? 3 : 1, health: 3 };
+}
 
 export function newSave() {
   return {
