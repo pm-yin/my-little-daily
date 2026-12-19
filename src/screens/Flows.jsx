@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../lib/store';
 import { MOODS, PAINT_COLORS, shortDate, newDay } from '../lib/game';
-import { Creature, DrawPad, Flow, Palette } from '../components/ui';
+import { DrawPad, Flow, Palette } from '../components/ui';
 import { art } from '../lib/art';
 import { bakeCreature, CREATURE_W, CREATURE_H } from '../lib/creatureArt';
+import FeedScene from './FeedScene';
 import { play } from '../lib/sound';
 import { shareImage, tap } from '../lib/platform';
 
@@ -77,12 +78,12 @@ export function FeedFlow() {
   const submit = () => {
     if (pad.current.isEmpty()) return;
     setFood(pad.current.toDataURL(256));
-    setStep('eating'); play('eat'); tap();
-    setTimeout(() => {
-      update(s => { s.stats.fullness = Math.min(100, s.stats.fullness + 40); s.stats.health = Math.min(100, s.stats.health + 3); s.stats.intimacy = Math.min(100, s.stats.intimacy + 3); return s; });
-      updateDay(today, d => { d.fedAt = Date.now(); });
-      setStep('done'); play('complete');
-    }, 2200);
+    setStep('eating'); play('click'); tap();
+  };
+  const finished = () => {
+    update(s => { s.stats.fullness = Math.min(100, s.stats.fullness + 40); s.stats.health = Math.min(100, s.stats.health + 3); s.stats.intimacy = Math.min(100, s.stats.intimacy + 3); return s; });
+    updateDay(today, d => { d.fedAt = Date.now(); });
+    setStep('done');
   };
 
   if (step === 'intro') {
@@ -106,7 +107,7 @@ export function FeedFlow() {
           <button className="btn btn-primary" onClick={submit}>送出</button>
         </>}>
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '0.25rem', minHeight: 0 }}>
-          <DrawPad padRef={pad} color={color} size={22} background="#fffaf2"
+          <DrawPad padRef={pad} color={color} size={22} background="#fffaf2" initial={food || undefined}
             style={{ width: '8.6rem', height: '8.6rem', borderRadius: '0.25rem', boxShadow: 'var(--shadow), inset 0 0 0 0.03rem #ead8c4' }} />
           <div style={{ display: 'flex', gap: '0.25rem' }}>
             <button className="square-btn" aria-label="復原" onClick={() => pad.current.undo()}>↶</button>
@@ -118,16 +119,10 @@ export function FeedFlow() {
     );
   }
   return (
-    <Flow title={step === 'done' ? '太棒了！' : '開動囉～'}
+    <Flow title={step === 'done' ? '太棒了！' : '開動囉～'} sub={step === 'done' ? null : `${save.pet.name}在等你餵牠`}
+      onBack={step === 'done' ? back : () => setStep('draw')}
       actions={step === 'done' && <button className="btn btn-primary" onClick={() => { play('click'); back(); }}>完成任務</button>}>
-      <div style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
-        <div className="bg-cover" style={{ backgroundImage: `url(${art('bg_living')})`, opacity: .9 }} />
-        <div style={{ position: 'absolute', left: '50%', bottom: '1.2rem', transform: 'translateX(-50%)' }}>
-          <Creature pet={save.pet} width={4} className={step === 'eating' ? 'eat' : 'bounce'} say={step === 'done' ? '好好吃！謝謝你～' : null} />
-        </div>
-        {food && step === 'eating' && <img src={food} alt="" style={{ position: 'absolute', left: '50%', width: '1.8rem', transform: 'translateX(-50%)', animation: 'drop 1.8s ease-in forwards' }} />}
-        <style>{`@keyframes drop { 0% { top: 0.5rem; opacity: 1; } 70% { top: 55%; opacity: 1; transform: translateX(-50%) scale(1); } 100% { top: 58%; opacity: 0; transform: translateX(-50%) scale(.3); } }`}</style>
-      </div>
+      <FeedScene pet={save.pet} food={food} onFinished={finished} />
       {step === 'done' && <p style={{ textAlign: 'center', fontSize: '0.4rem', margin: '0.2rem' }}>牠很喜歡你做的食物！飽足感 +40</p>}
     </Flow>
   );

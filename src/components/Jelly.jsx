@@ -42,6 +42,10 @@ const ACTIONS = {
   yawn: { dur: 2.0, f: p => { const k = Math.sin(Math.PI * p); return { sy: 1 + 0.09 * k, sx: 1 - 0.04 * k, dy: -0.02 * k }; } },
   look: { dur: 2.2, f: p => ({ rot: -5 * Math.sin(p * Math.PI * 2), dx: -0.02 * Math.sin(p * Math.PI * 2) }) },
   sway: { dur: 1.4, f: p => ({ rot: 6 * Math.sin(p * Math.PI * 2) }) },
+  // one bite: lunge a little, then munch (squash and stretch)
+  chomp: { dur: 0.9, f: p => { const k = Math.sin(p * Math.PI * 4) * (1 - p); return { dy: -0.05 * Math.sin(Math.PI * Math.min(1, p * 3)), sy: 1 - 0.09 * k, sx: 1 + 0.07 * k }; } },
+  // finished eating: a happy bounce
+  yum: { dur: 1.2, f: p => ({ dy: -0.12 * Math.abs(Math.sin(p * Math.PI * 2)), sy: 1 + 0.05 * Math.sin(p * Math.PI * 4), rot: 6 * Math.sin(p * Math.PI * 2) }) },
 };
 // [action, face or face timeline [[face, atSeconds]], particle]
 const TAP_REACTIONS = [['hop', 'happy'], ['hop', 'wink'], ['jump', 'star', 'sparkle'], ['hop', 'tongue'], ['wiggle', 'laugh', 'note'], ['jump', 'laugh', 'sparkle'], ['spin', 'star', 'sparkle']];
@@ -93,7 +97,9 @@ function initGL(cv) {
   return { gl, posBuf, count: idx.length, V, pos: new Float32Array(V * 2), hasTex: false };
 }
 
-export default function JellyCreature({ pet, width = 6, face = null, say, onTap, onPet, onAnnoyed, onDizzy, className = '', style }) {
+// apiRef (optional) lets a screen drive it: perform(action, faces, particle, hold), emit(kind, u, v, n),
+// mouth() -> screen position of the mouth. idle = false stops the idle animations.
+export default function JellyCreature({ pet, width = 6, face = null, say, onTap, onPet, onAnnoyed, onDizzy, apiRef, idle = true, className = '', style }) {
   const box = useRef(null);
   const cv = useRef(null);
   const shadow = useRef(null);
@@ -116,7 +122,7 @@ export default function JellyCreature({ pet, width = 6, face = null, say, onTap,
   const asleep = face === 'sleep';
   const { body = 0, belly = 0, blush = 0 } = pet;
   const state = useRef({});
-  useEffect(() => { state.current = { asleep, face, mood }; });
+  useEffect(() => { state.current = { asleep, face, mood, idle }; });
 
   // ---- particles
   const emit = (kind, u, v, n = 1) => {
@@ -141,6 +147,16 @@ export default function JellyCreature({ pet, width = 6, face = null, say, onTap,
 
   const emitRef = useRef(emit), performRef = useRef(perform);
   useEffect(() => { emitRef.current = emit; performRef.current = perform; });
+  useEffect(() => {
+    if (!apiRef) return;
+    apiRef.current = {
+      perform: (...a) => performRef.current(...a),
+      emit: (...a) => emitRef.current(...a),
+      // the painted mouth sits at (344, 304) of the 690 x 713 sprite
+      mouth: () => { const r = box.current?.getBoundingClientRect(); return r && { x: r.left + r.width * 344 / CREATURE_W, y: r.top + r.height * 304 / CREATURE_H, w: r.width }; },
+    };
+    return () => { apiRef.current = null; };
+  }, [apiRef]);
 
   // ---- set up GL + the spring grid + the frame loop
   useEffect(() => {
@@ -207,7 +223,7 @@ export default function JellyCreature({ pet, width = 6, face = null, say, onTap,
       if (!drag.current && !a && t - lastTouch.current > 4) {
         if (st.asleep && !st.mood) {
           if (t - lastZ > 2.4) { lastZ = t; emitRef.current('z', 0.7, 0.22, 1); }
-        } else if (t > nextIdle.current && !st.mood && st.face !== 'sad') {
+        } else if (t > nextIdle.current && st.idle && !st.mood && st.face !== 'sad') {
           nextIdle.current = t + rand(6, 11);
           const [n, f, part] = pick(IDLE_ACTIONS);
           performRef.current(n, f, part);

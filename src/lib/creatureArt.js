@@ -83,11 +83,22 @@ function drawFace(g, name) {
     case 'nervous': dot(EL, 0, 0, 20); dot(ER, 0, 0, 20); wavy(28); drop(ER[0] + 58, ER[1] - 60, 12, TEAR); break;
     case 'lookL': dot(EL, -16, -2); dot(ER, -16, -2); smile(24, 14); break;
     case 'lookR': dot(EL, 16, -2); dot(ER, 16, -2); smile(24, 14); break;
+    case 'aah':   // mouth wide open, waiting for the food
+      dot(EL, 0, -6, 27); dot(ER, 0, -6, 27);
+      g.beginPath(); g.ellipse(MO[0], MO[1] + 18, 34, 42, 0, 0, 7); g.fill();
+      g.save(); g.clip(); g.fillStyle = TONGUE; g.beginPath(); g.ellipse(MO[0], MO[1] + 52, 24, 18, 0, 0, 7); g.fill(); g.restore();
+      break;
+    case 'chew':   // munching, two frames
+      arc(EL, true); arc(ER, true); wavy(26); break;
+    case 'chew2':
+      arc(EL, true); arc(ER, true);
+      g.beginPath(); g.ellipse(MO[0], MO[1] + 4, 16, 11, 0, 0, 7); g.fill();
+      break;
     default: break;
   }
   g.restore();
 }
-export const DRAWN_FACES = ['wink', 'love', 'star', 'shy', 'cry', 'dizzy', 'tongue', 'yawn', 'laugh', 'kiss', 'nervous', 'lookL', 'lookR'];
+export const DRAWN_FACES = ['wink', 'love', 'star', 'shy', 'cry', 'dizzy', 'tongue', 'yawn', 'laugh', 'kiss', 'nervous', 'lookL', 'lookR', 'aah', 'chew', 'chew2'];
 
 const images = new Map();
 export function loadImage(src) {
