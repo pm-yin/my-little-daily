@@ -8,7 +8,8 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "dev:phone": "vite --mode phone --port 5174 --strictPort"
+    "dev:phone": "vite --mode phone --port 5174 --strictPort",
+    "deploy": "node scripts/deploy-pages.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.3",
