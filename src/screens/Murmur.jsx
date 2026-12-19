@@ -83,7 +83,7 @@ export default function Murmur() {
   // ---- waiting for the AI
   if (busy) {
     return (
-      <section className="screen with-tabs" style={{ alignItems: 'center', justifyContent: 'center', padding: '0.6rem' }}>
+      <section className="screen with-tabs" style={{ alignItems: 'center', justifyContent: 'center', padding: '0.6rem 0.6rem calc(0.6rem + var(--tab-overlap))' }}>
         <img src={art('murmur_thinking')} alt="" style={{ width: '8.4rem', borderRadius: '0.4rem', boxShadow: 'var(--shadow)', animation: 'breathe 2.6s ease-in-out infinite' }} />
         <p style={{ fontSize: '0.42rem', marginTop: '0.4rem' }}>{save.pet.name}正在聆聽你的碎碎念<span className="dots" /></p>
         <style>{`.dots::after { content: ''; animation: dots 1.4s steps(4) infinite; } @keyframes dots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }`}</style>

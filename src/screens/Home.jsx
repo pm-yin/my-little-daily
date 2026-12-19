@@ -51,7 +51,7 @@ export default function Home() {
       </div>
 
       {/* thumb zone: letter + status on the right, above the tab bar */}
-      <div style={{ position: 'absolute', right: '0.35rem', bottom: '0.35rem', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.12rem' }}>
+      <div style={{ position: 'absolute', right: '0.35rem', bottom: 'calc(0.35rem + var(--tab-overlap))', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.12rem' }}>
         <button aria-label={`今日任務，${pending} 個未完成`} onClick={() => { play('letter'); openSheet('letter'); }}
           style={{ position: 'relative', filter: pending ? 'none' : 'grayscale(.6)', animation: pending ? 'wiggle 2.4s ease-in-out infinite' : 'none' }}>
           <img src={art('mail')} alt="" style={{ width: '1.7rem', display: 'block' }} />
@@ -61,7 +61,7 @@ export default function Home() {
         </button>
       </div>
       {!day.finished && (
-        <button className="btn btn-primary btn-sm" style={{ position: 'absolute', left: '0.4rem', bottom: '0.5rem' }} onClick={() => { play('click'); goTab('murmur'); }}>
+        <button className="btn btn-primary btn-sm" style={{ position: 'absolute', left: '0.4rem', bottom: 'calc(0.5rem + var(--tab-overlap))' }} onClick={() => { play('click'); goTab('murmur'); }}>
           ✎ 跟{save.pet.name}說說今天
         </button>
       )}

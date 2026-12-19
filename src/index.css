@@ -15,6 +15,7 @@
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --tabbar-h: calc(2.3rem + var(--safe-bottom));
+  --tab-overlap: 0.9rem;   /* pages run under the tab bar's rounded corners */
   font-family: "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", "Microsoft JhengHei", system-ui, sans-serif;
   color: var(--brown);
   -webkit-tap-highlight-color: transparent;
@@ -32,7 +33,7 @@ img { -webkit-user-drag: none; user-select: none; }
 
 /* ---- screens */
 .screen { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; }
-.screen.with-tabs { bottom: var(--tabbar-h); }
+.screen.with-tabs { bottom: calc(var(--tabbar-h) - var(--tab-overlap)); padding-bottom: var(--tab-overlap); }
 .scroll { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 .page-title { font-size: 0.56rem; font-weight: 700; text-align: center; margin: 0; letter-spacing: 0.02em; }
 .page-head { padding: calc(var(--safe-top) + 0.55rem) 0.6rem 0.3rem; text-align: center; }
@@ -61,7 +62,7 @@ img { -webkit-user-drag: none; user-select: none; }
 .square-btn:active { transform: scale(.94); }
 
 /* ---- tab bar (always on the four main pages) */
-.tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: var(--tabbar-h); padding-bottom: var(--safe-bottom); background: #fdf3e6; border-top: 0.03rem solid #e8d4bf; border-radius: 0.6rem 0.6rem 0 0; display: flex; z-index: 10; box-shadow: 0 -0.05rem 0.2rem rgba(90,58,46,.08); }
+.tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: var(--tabbar-h); padding-bottom: var(--safe-bottom); background: #ffedd3; border: 0.03rem solid #573127; border-bottom: none; border-radius: var(--tab-overlap) var(--tab-overlap) 0 0; display: flex; z-index: 10; box-shadow: 0 -0.04rem 0.16rem rgba(87,49,39,.12); }
 .tabbar button { flex: 1; display: flex; align-items: center; justify-content: center; position: relative; }
 .tabbar img { height: 2rem; width: auto; transition: transform .15s, filter .15s; filter: grayscale(.45) opacity(.75); }
 .tabbar button.on img { filter: none; transform: translateY(-0.08rem) scale(1.06); }
