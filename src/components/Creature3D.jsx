@@ -15,6 +15,9 @@ import { tap as haptic } from '../lib/platform';
 // Same props as JellyCreature, so screens can swap one for the other.
 
 const BASE = import.meta.env.BASE_URL;
+// the drawing area reaches this far (of the creature's size) past each side, so a stretched pull
+// or a raised arm is never cut off at the edge of the canvas
+const PAD = 0.35, SPAN = 1 + 2 * PAD;
 const ANIM = {
   idle: 'Idle_Breath', bounce: 'Tap_Bounce', happy: 'happy', wave: 'wave', receive: 'receive',
   tired: 'tired', sit: 'sitdown', stand: 'sit_to_stand', walk: 'walk',
@@ -73,6 +76,7 @@ function blushTexture(color) {
 export default function Creature3D({ pet, mood: moodStat = 70, width = 6, face = null, say, onTap, onPet, onAnnoyed, onDizzy, apiRef, idle = true, className = '', style, onFail }) {
   const host = useRef(null);
   const three = useRef(null);
+  const stage = useRef(null);
   const [ready, setReady] = useState(false);
   const cb = useRef({});
   useEffect(() => { cb.current = { onTap, onPet, onAnnoyed, onDizzy, onFail }; });
@@ -87,7 +91,7 @@ export default function Creature3D({ pet, mood: moodStat = 70, width = 6, face =
   // ---- scene
   useEffect(() => {
     let alive = true, raf;
-    const el = host.current;
+    const el = stage.current;
     let renderer;
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
@@ -162,7 +166,7 @@ export default function Creature3D({ pet, mood: moodStat = 70, width = 6, face =
       const box = new THREE.Box3().setFromObject(root);
       const size = box.getSize(new THREE.Vector3()), centre = box.getCenter(new THREE.Vector3());
       root.position.sub(centre);
-      const dist = size.y / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.35;
+      const dist = size.y / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.35 * SPAN;
       camera.position.set(0, size.y * 0.05, dist); camera.lookAt(0, 0, 0);
 
       // animations
@@ -453,12 +457,12 @@ export default function Creature3D({ pet, mood: moodStat = 70, width = 6, face =
   const drag = useRef(null);
   const ndcOf = (e, r) => new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   const down = e => {
-    const r = host.current.getBoundingClientRect();
+    const r = host.current.getBoundingClientRect(), sr = stage.current.getBoundingClientRect();
     const u = (e.clientX - r.left) / r.width, v = (e.clientY - r.top) / r.height;
     // a hand or a foot? hold it
     const T0 = three.current;
     if (T0 && T0.limbHits.length) {
-      const ray = new THREE.Raycaster(); ray.setFromCamera(ndcOf(e, r), T0.camera);
+      const ray = new THREE.Raycaster(); ray.setFromCamera(ndcOf(e, sr), T0.camera);
       const hit = ray.intersectObjects(T0.limbHits, false)[0];
       // the part sticking out of the body, or lying just under its skin (the hands rest against the belly)
       const front = hit && T0.body ? ray.intersectObject(T0.body, false)[0] : null;
@@ -466,7 +470,7 @@ export default function Creature3D({ pet, mood: moodStat = 70, width = 6, face =
       if (L) {
         try { host.current.setPointerCapture(e.pointerId); } catch { /* gone */ }
         T0.stopOneShot(); T0.drag = true;
-        T0.grab = { L, ndc: ndcOf(e, r), r };
+        T0.grab = { L, ndc: ndcOf(e, sr), r: sr };
         drag.current = { id: e.pointerId, grab: true, t0: performance.now(), x0: e.clientX, y0: e.clientY, w: r.width };
         clearTimers(); setMood(L.arm ? pick(['shy', 'happy', 'love']) : pick(['surprise', 'laugh'])); play('touch'); haptic(); glowUp(0.5);
         return;
@@ -529,6 +533,7 @@ export default function Creature3D({ pet, mood: moodStat = 70, width = 6, face =
   return (
     <div className={`jelly creature3d ${className}`} style={{ width: `${width}rem`, height: `${h}rem`, position: 'relative', ...style }}>
       <div className="jelly-shadow" />
+      <div ref={stage} aria-hidden="true" style={{ position: 'absolute', inset: `${-PAD * 100}%`, pointerEvents: 'none' }} />
       <div ref={host} role="button" aria-label="小生物，可以點、摸頭或拖曳" className="jelly-hit"
         style={{ position: 'absolute', inset: 0, touchAction: 'none' }}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />

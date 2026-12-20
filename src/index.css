@@ -241,3 +241,16 @@ img { -webkit-user-drag: none; user-select: none; }
   background: linear-gradient(90deg, #ffd98a, #fff4c9);
   box-shadow: 0 0 0.12rem #ffe9a8, 0 0 0.3rem rgba(255, 214, 120, 0.75);
 }
+.loading-enter {
+  position: absolute; left: 50%; top: 85.2%; transform: translateX(-50%);
+  border: 0; background: rgba(255, 246, 222, 0.16); color: #fff8e6;
+  font: inherit; font-weight: 800; font-size: 0.42rem; letter-spacing: 0.04em; white-space: nowrap;
+  padding: 0.2rem 0.55rem; border-radius: 99px;
+  box-shadow: 0 0 0 0.03rem rgba(255, 240, 200, 0.55), 0 0 0.35rem rgba(255, 214, 120, 0.45);
+  text-shadow: 0 0 0.15rem rgba(255, 210, 120, 0.8);
+  backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+  animation: fade-in 0.5s ease both, enter-glow 2.2s ease-in-out 0.5s infinite;
+  cursor: pointer;
+}
+@keyframes enter-glow { 50% { box-shadow: 0 0 0 0.03rem rgba(255, 240, 200, 0.8), 0 0 0.6rem rgba(255, 214, 120, 0.75); } }
+.loading.ready { cursor: pointer; }

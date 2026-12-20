@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { art } from '../lib/art';
+import { play, unlockAudio } from '../lib/sound';
 
 // The opening loading screen: the forest picture from the Unity project (02_Loading), and a bar that
 // fills along the thin line under its "Loading..." text while the pictures, the 3D model and the
@@ -9,7 +10,7 @@ import { art } from '../lib/art';
 const BASE = import.meta.env.BASE_URL;
 const IMAGES = ['bg_bedroom', 'bg_living', 'creature', 'creature_blank', 'creature_noblush', 'creature_blank_noblush', 'face_smile', 'face_happy',
   'tab_home', 'tab_murmur', 'tab_diary', 'tab_wall', 'mail', 'icon_settings', 'icon_camera', 'status_pill', 'wall_room'];
-const MIN_MS = 1600, MAX_MS = 9000;
+const MIN_MS = 1200, MAX_MS = 9000;
 
 const image = name => new Promise(res => { const im = new Image(); im.onload = im.onerror = res; im.src = art(name); });
 const file = path => fetch(`${BASE}${path}`).then(r => r.arrayBuffer()).catch(() => {});
@@ -50,18 +51,28 @@ export default function Loading({ ready, onDone }) {
     return () => cancelAnimationFrame(raf);
   }, [target, ready]);
 
+  // once everything is in (and it has shown for a moment), wait for a tap to go into the room
+  const [canEnter, setCanEnter] = useState(false);
   useEffect(() => {
-    if (leaving || shown < 0.999 || !ready) return undefined;
-    const wait = Math.max(0, MIN_MS - (performance.now() - t0.current));
-    const a = setTimeout(() => setLeaving(true), wait + 150);
-    const b = setTimeout(() => done.current?.(), wait + 650);
-    return () => { clearTimeout(a); clearTimeout(b); };
-  }, [shown, ready, leaving]);
+    if (canEnter || shown < 0.999 || !ready) return undefined;
+    const a = setTimeout(() => setCanEnter(true), Math.max(0, MIN_MS - (performance.now() - t0.current)) + 150);
+    return () => clearTimeout(a);
+  }, [shown, ready, canEnter]);
+  const enter = () => {
+    if (!canEnter || leaving) return;
+    unlockAudio(); play('click');
+    setLeaving(true);
+    setTimeout(() => done.current?.(), 500);
+  };
 
   return (
-    <div className={`loading ${leaving ? 'out' : ''}`} role="progressbar" aria-label="載入中" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(shown * 100)}>
+    // a touch anywhere starts the music (phones only allow sound after a touch)
+    <div className={`loading ${leaving ? 'out' : ''} ${canEnter ? 'ready' : ''}`} onPointerDown={unlockAudio} onClick={enter}>
       <div className="loading-art" style={{ backgroundImage: `url(${art('loading')})` }}>
-        <div className="loading-bar"><div style={{ width: `${shown * 100}%` }} /></div>
+        <div className="loading-bar" role="progressbar" aria-label="載入中" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(shown * 100)}>
+          <div style={{ width: `${shown * 100}%` }} />
+        </div>
+        {canEnter && <button className="loading-enter" onClick={e => { e.stopPropagation(); enter(); }}>點一下，進入房間</button>}
       </div>
     </div>
   );
