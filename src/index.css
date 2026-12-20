@@ -270,3 +270,9 @@ img { -webkit-user-drag: none; user-select: none; }
 .bg-thumb { width: 100%; aspect-ratio: 9 / 16; border-radius: 0.2rem; background: #f3e3cf center / cover no-repeat; display: grid; place-items: center;
   box-shadow: 0 0 0 0.03rem #e2cdb6; transition: box-shadow .15s; }
 .bg-choice.on .bg-thumb { box-shadow: 0 0 0 0.07rem #a36b3f; }
+
+/* no "save image / copy" popup when a button or picture is held down (iOS / Android) */
+img, button, .icon-btn, .tabbar, .jelly, .creature3d {
+  -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-user-drag: none;
+}
+img { pointer-events: auto; }

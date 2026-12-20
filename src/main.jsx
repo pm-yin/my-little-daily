@@ -6,6 +6,12 @@ import { watchForUpdates } from './lib/update'
 
 watchForUpdates()
 
+// holding a picture or button must not pop up the phone's save / copy menu
+// (text you type into a box can still be copied)
+document.addEventListener('contextmenu', e => {
+  if (!e.target.closest?.('input, textarea, [contenteditable="true"]')) e.preventDefault()
+})
+
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <App />

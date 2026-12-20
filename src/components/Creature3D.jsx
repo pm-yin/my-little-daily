@@ -89,13 +89,13 @@ function blushTexture(color) {
 // Extra props for the feed and photo screens:
 //   interactive = false: touches go to the screen behind (the photo screen moves it with a finger)
 //   still: no floating or swaying (for photos);  yaw: turn it (radians);  pose: a held pose, see POSES3D
-export default function Creature3D({ pet, mood: moodStat = 70, width = 6, face = null, say, onTap, onPet, onAnnoyed, onDizzy, apiRef, idle = true, interactive = true, still = false, yaw = 0, pose = null, className = '', style, onFail }) {
+export default function Creature3D({ onMoveBy, pet, mood: moodStat = 70, width = 6, face = null, say, onTap, onPet, onAnnoyed, onDizzy, apiRef, idle = true, interactive = true, still = false, yaw = 0, pose = null, className = '', style, onFail }) {
   const host = useRef(null);
   const three = useRef(null);
   const stage = useRef(null);
   const [ready, setReady] = useState(false);
   const cb = useRef({});
-  useEffect(() => { cb.current = { onTap, onPet, onAnnoyed, onDizzy, onFail }; });
+  useEffect(() => { cb.current = { onTap, onPet, onAnnoyed, onDizzy, onFail, onMoveBy }; });
   const [mood, setMood] = useState(null);
   const shownFace = mood || face;
   const state = useRef({});
@@ -380,7 +380,12 @@ export default function Creature3D({ pet, mood: moodStat = 70, width = 6, face =
           }
         }
         mover.rotation.set(mv.rx + T.spinX.a, mv.ry + T.spinY.a, mv.rz);
-        mover.scale.set(mv.sx, mv.sy, mv.sx);
+        // two-finger stretch: springs toward the fingers' stretch, wobbles back when let go
+        const PZ = T.pz || (T.pz = { x: 1, y: 1, vx: 0, vy: 0 });
+        const tg = T.pinch || { x: 1, y: 1 };
+        PZ.vx += ((tg.x - PZ.x) * 240 - PZ.vx * 13) * dt; PZ.x += PZ.vx * dt;
+        PZ.vy += ((tg.y - PZ.y) * 240 - PZ.vy * 13) * dt; PZ.y += PZ.vy * dt;
+        mover.scale.set(mv.sx * PZ.x, mv.sy * PZ.y, mv.sx * Math.sqrt(PZ.x));
         if (mv !== NONE) {
           root.updateMatrixWorld(true);
           for (const L of limbs) {
@@ -573,7 +578,76 @@ export default function Creature3D({ pet, mood: moodStat = 70, width = 6, face =
   // ---- touch: tap, stroke the head, drag (jelly pull), shake left-right
   const drag = useRef(null);
   const ndcOf = (e, r) => new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  // ---- two fingers: pull them apart to stretch it (along the way the fingers lie), move them
+  // together to carry it somewhere else. The second finger may land anywhere on the screen.
+  const two = useRef(null);
+  const fingers = useRef(new Map());
+  const endTwo = () => {
+    const t = two.current; if (!t) return;
+    two.current = null;
+    const T = three.current; if (T) { T.pinch = null; T.drag = false; }
+    const k = t.k || 1;
+    if (k > 1.35) { react(pick(['cheer', 'squish', 'jump']), [['laugh', 0], ['happy', 0.6]], 0.6); play('touch'); }
+    else if (k < 0.8) { react('squish', [['surprise', 0], ['happy', 0.5]], 0.6); }
+    else { clearTimers(); timers.current.push(setTimeout(() => setMood(null), 600)); }
+    if (t.moved) glowUp(0.4);
+  };
+  useEffect(() => {
+    const F = fingers.current;
+    const wdown = e => {
+      if (!F.size) return;                       // only once a finger is already on the creature
+      F.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (F.size === 2 && !two.current) {
+        const [a, b] = [...F.values()];
+        // drop whatever the first finger was doing
+        const d = drag.current; drag.current = null; clearTimers();
+        const T = three.current;
+        if (T) { T.grab = null; T.pull = null; T.drag = true; T.stopOneShot?.(); }
+        void d;
+        two.current = { d0: Math.hypot(b.x - a.x, b.y - a.y) || 1, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, k: 1, moved: false };
+        setMood('surprise'); haptic(); glowUp(0.4);
+      }
+    };
+    const wmove = e => {
+      if (!F.has(e.pointerId)) return;
+      F.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const t = two.current; if (!t || F.size < 2) return;
+      const [a, b] = [...F.values()];
+      const dist = Math.hypot(b.x - a.x, b.y - a.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      const k = Math.max(0.6, Math.min(1.9, dist / t.d0));
+      t.k = k;
+      const ang = Math.abs(Math.atan2(b.y - a.y, b.x - a.x));
+      const horiz = Math.abs(Math.cos(ang)), vert = Math.abs(Math.sin(ang));
+      const T = three.current;
+      if (T) {
+        // stretch along the fingers, a little thinner the other way (keeps its volume roughly)
+        const along = k, across = 1 / Math.sqrt(k);
+        T.pinch = { x: horiz * along + vert * across, y: vert * along + horiz * across };
+      }
+      const dx = mx - t.mx, dy = my - t.my; t.mx = mx; t.my = my;
+      if (Math.abs(dx) + Math.abs(dy) > 0) { if (!t.moved && Math.hypot(dx, dy) > 0.5) { t.moved = true; setMood('laugh'); } cb.current.onMoveBy?.(dx, dy); }
+      if (k > 1.5 && !t.big) { t.big = true; setMood('surprise'); haptic(); }
+    };
+    const wup = e => {
+      if (!F.has(e.pointerId)) return;
+      F.delete(e.pointerId);
+      if (two.current && F.size < 2) { endTwo(); F.clear(); }
+    };
+    window.addEventListener('pointerdown', wdown, true);
+    window.addEventListener('pointermove', wmove, true);
+    window.addEventListener('pointerup', wup, true);
+    window.addEventListener('pointercancel', wup, true);
+    return () => {
+      window.removeEventListener('pointerdown', wdown, true);
+      window.removeEventListener('pointermove', wmove, true);
+      window.removeEventListener('pointerup', wup, true);
+      window.removeEventListener('pointercancel', wup, true);
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const down = e => {
+    if (two.current) return;
+    if (!fingers.current.size) fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const r = host.current.getBoundingClientRect(), sr = stage.current.getBoundingClientRect();
     const u = (e.clientX - r.left) / r.width, v = (e.clientY - r.top) / r.height;
     // a hand or a foot? hold it
@@ -601,6 +675,7 @@ export default function Creature3D({ pet, mood: moodStat = 70, width = 6, face =
     timers.current.push(setTimeout(() => { if (drag.current === d && !d.moved) { d.long = true; setMood('kiss'); haptic(); glowUp(0.7); cb.current.onPet?.(); } }, 600));
   };
   const move = e => {
+    if (two.current) return;
     const d = drag.current; if (!d || d.id !== e.pointerId) return;
     if (d.trail) { d.trail.push({ x: e.clientX, y: e.clientY, t: performance.now() }); if (d.trail.length > 8) d.trail.shift(); }
     if (d.grab) {
@@ -659,6 +734,7 @@ export default function Creature3D({ pet, mood: moodStat = 70, width = 6, face =
     return false;
   };
   const up = e => {
+    if (two.current) return;
     const d = drag.current; if (!d || d.id !== e.pointerId) return;
     drag.current = null;
     if (d.grab) {

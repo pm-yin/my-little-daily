@@ -35,6 +35,13 @@ export default function Wander({ active = true, range = { x: 0.2, up: 0.2, down:
         return true;
       },
       busy: () => !!st.stunt,
+      // carried by two fingers: follows them, then stays put a while
+      moveBy: (dx, dy) => {
+        if (st.stunt) return;
+        const r = el.getBoundingClientRect(); if (!r.width) return;
+        st.flight = null; st.heldUntil = performance.now() + 8000;
+        st.x = clamp(st.x + dx / r.width, -0.42, 0.42); st.y = clamp(st.y + dy / r.height, -0.4, 0.3);
+      },
       side: clientX => { const r = body.current.getBoundingClientRect(); return clientX < r.left + r.width / 2 ? -1 : 1; },
     };
     el.addEventListener('pointerdown', hold, true);
