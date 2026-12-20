@@ -23,6 +23,10 @@ function Shell() {
   // the loading screen has the lively song; once you tap into the room, everything (naming the
   // creature included) plays the flower-wall song, which doesn't feel repetitive on a long loop
   const [loading, setLoading] = useState(true);
+  // the strip under the page on iPhone home-screen apps (index.css: html.ios-app) matches the bottom of
+  // what's showing: the loading forest, a sheet, a full-screen page, or the tab bar
+  const bottomColour = loading ? '#1f2a17' : sheet ? '#fffdfa' : flows.length ? '#fff6ed' : !save?.onboarded ? '#fff6ed' : '#ffedd3';
+  useEffect(() => { document.documentElement.style.backgroundColor = bottomColour; document.body.style.backgroundColor = bottomColour; }, [bottomColour]);
   useEffect(() => { music(loading ? 'bgm_main' : 'bgm_flower'); }, [loading]);
   const cover = loading && <Loading ready={!!save} onDone={() => setLoading(false)} />;
   if (!save) return <div className="app" onPointerDown={unlockAudio}>{cover}</div>;
