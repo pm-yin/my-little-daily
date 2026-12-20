@@ -40,7 +40,7 @@ function blushTexture(color) {
   const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   gr.addColorStop(0, color); gr.addColorStop(0.55, `${color}aa`); gr.addColorStop(1, `${color}00`);
   g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; return t;
 }
 
 export default function Creature3D({ pet, width = 6, face = null, say, onTap, onPet, onAnnoyed, onDizzy, apiRef, idle = true, className = '', style, onFail }) {
@@ -91,6 +91,13 @@ export default function Creature3D({ pet, width = 6, face = null, say, onTap, on
         }
       });
       const pivot = new THREE.Group(); pivot.add(root); scene.add(pivot);
+      // the rest pose comes from the animation file (arms down by the sides), not the model's bind pose
+      // (a T-pose); the mixer also falls back to this pose when a one-off animation fades out
+      animGltf.scene.traverse(a => {
+        if (!a.name || a.isMesh) return;
+        const b = root.getObjectByName(a.name);
+        if (b && !b.isMesh && b !== root) { b.position.copy(a.position); b.quaternion.copy(a.quaternion); b.scale.copy(a.scale); }
+      });
 
       const meshes = {};
       root.traverse(o => { if (o.isMesh) { meshes[o.name.replace(/\.?\d{3}$/, '')] = o; o.frustumCulled = false; } });
@@ -155,6 +162,38 @@ export default function Creature3D({ pet, width = 6, face = null, say, onTap, on
       const inv = new THREE.Matrix4(), o0 = new THREE.Vector3(), o1 = new THREE.Vector3();
       const scale = size.y;
 
+      // Only the outer body is skinned to the jelly bones. The face, blush, belly and the roots of the
+      // arms and legs are pinned to the nearest point of that skin, so a pull stretches them with it.
+      const outer = meshes.Body_Outer?.isSkinnedMesh ? meshes.Body_Outer : null;
+      const anchorIdx = [], anchorOf = new Map();
+      const surface = [];
+      if (outer) {
+        const v = new THREE.Vector3(), n = outer.geometry.attributes.position.count;
+        for (let i = 0; i < n; i++) surface.push(outer.getVertexPosition(i, v).applyMatrix4(outer.matrixWorld).clone());
+      }
+      const nearest = w => {
+        let best = 0, bd = Infinity;
+        for (let i = 0; i < surface.length; i++) { const d = surface[i].distanceToSquared(w); if (d < bd) { bd = d; best = i; } }
+        if (!anchorOf.has(best)) { anchorOf.set(best, anchorIdx.length); anchorIdx.push(best); }
+        return anchorOf.get(best);
+      };
+      const skins = !outer ? [] : ['FacePlane', 'Blush_L', 'Blush_R', 'Body_Inner'].map(k => meshes[k]).filter(Boolean).map(m => {
+        m.geometry = m.geometry.clone(); // the clone shares geometry with the cached model
+        const pos = m.geometry.attributes.position;
+        const rest = Float32Array.from(pos.array), w = new THREE.Vector3();
+        const link = [];
+        for (let i = 0; i < pos.count; i++) link.push(nearest(w.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld)));
+        return { m, pos, rest, link };
+      });
+      const roots = !outer ? [] : limbs.map(L => ({ L, a: nearest(L.b.getWorldPosition(new THREE.Vector3())), d: new THREE.Vector3() }));
+      const p0 = anchorIdx.map(() => new THREE.Vector3()), p1 = anchorIdx.map(() => new THREE.Vector3());
+      const dW = anchorIdx.map(() => new THREE.Vector3()), dL = anchorIdx.map(() => new THREE.Vector3());
+      const m3 = new THREE.Matrix3(), tmp = new THREE.Vector3();
+      const sample = out => {
+        scene.updateMatrixWorld(true);
+        anchorIdx.forEach((vi, k) => outer.getVertexPosition(vi, out[k]).applyMatrix4(outer.matrixWorld));
+      };
+
       three.current = { renderer, scene, camera, root, pivot, mats, mixer, actions, playOnce, jelly, scale, size, faceKey: null, pull: null };
       setReady(true);
 
@@ -164,6 +203,7 @@ export default function Creature3D({ pet, width = 6, face = null, say, onTap, on
         const T = three.current; if (!T) return;
         const dt = Math.min(0.05, clock.getDelta());
         const t = clock.elapsedTime, st = state.current;
+        for (const r of roots) r.L.b.position.sub(r.d);
         mixer.update(dt);
         if (!oneShot) for (const L of limbs) {
           const ang = L.arm ? 0.12 * Math.sin(t * 2.2 + (L.b.name.endsWith('L') ? 0 : Math.PI)) : 0;
@@ -177,6 +217,7 @@ export default function Creature3D({ pet, width = 6, face = null, say, onTap, on
         pivot.rotation.y += ((0.18 * Math.sin(t * 0.45) + tgtY) - pivot.rotation.y) * 0.05;
         pivot.rotation.z = 0.03 * Math.sin(t * Math.PI * 2 / 5.3);
         // jelly springs, pulled toward the drag
+        if (outer) { for (const j of jelly) j.b.position.copy(j.rest); sample(p0); }
         const pull = T.pull, plen = pull ? pull.length() : 0;
         for (const j of jelly) {
           const w = pull && plen > 0 ? 0.35 + 0.65 * Math.max(0, j.dir.dot(pull) / plen) : 0;
@@ -190,6 +231,25 @@ export default function Creature3D({ pet, width = 6, face = null, say, onTap, on
           o1.copy(o0).add(j.off).applyMatrix4(inv);
           o0.applyMatrix4(inv);
           j.b.position.copy(j.rest).add(o1.sub(o0));
+        }
+        // carry the face, belly and limbs along with the stretched skin
+        if (outer) {
+          sample(p1);
+          let any = false;
+          for (let k = 0; k < p0.length; k++) { dW[k].subVectors(p1[k], p0[k]); if (dW[k].lengthSq() > 1e-12) any = true; }
+          for (const S of skins) {
+            if (!any && !S.moved) continue;
+            m3.setFromMatrix4(inv.copy(S.m.matrixWorld).invert());
+            for (let k = 0; k < dW.length; k++) dL[k].copy(dW[k]).applyMatrix3(m3);
+            const a = S.pos.array;
+            for (let i = 0; i < S.link.length; i++) { const d = dL[S.link[i]]; a[i * 3] = S.rest[i * 3] + d.x; a[i * 3 + 1] = S.rest[i * 3 + 1] + d.y; a[i * 3 + 2] = S.rest[i * 3 + 2] + d.z; }
+            S.pos.needsUpdate = true; S.moved = any;
+          }
+          for (const r of roots) {
+            m3.setFromMatrix4(inv.copy(r.L.b.parent.matrixWorld).invert());
+            r.d.copy(tmp.copy(dW[r.a]).applyMatrix3(m3));
+            r.L.b.position.add(r.d);
+          }
         }
         // idle life
         if (st.idle && !st.mood && !T.drag && !oneShot && t > (T.nextIdle || 4)) {
@@ -231,7 +291,7 @@ export default function Creature3D({ pet, width = 6, face = null, say, onTap, on
     let live = true;
     bakeFace(shownFace || 'smile').then(c => {
       const T = three.current; if (!live || !T) return;
-      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.flipY = false; // glTF UV convention
       T.mats.face.map?.dispose(); T.mats.face.map = tex; T.mats.face.needsUpdate = true;
     });
     return () => { live = false; };
