@@ -1,8 +1,9 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { AppProvider, useApp } from './lib/store';
 import { todayTasks } from './lib/game';
 import { TabBar } from './components/ui';
 import TouchFx from './components/TouchFx';
+import Loading from './components/Loading';
 import { unlockAudio, music } from './lib/sound';
 import Onboarding from './screens/Onboarding';
 import Home, { LetterSheet, StatusSheet } from './screens/Home';
@@ -21,9 +22,11 @@ function Shell() {
   // the opening (welcome / naming / loading) has its own song; the whole game after that plays the
   // flower-wall song, which doesn't feel repetitive when it loops for a long time
   const onboarded = !!save?.onboarded;
-  useEffect(() => { music(onboarded ? 'bgm_flower' : 'bgm_main'); }, [onboarded]);
-  if (!save) return <div className="app" />;
-  if (!save.onboarded) return <div className="app" onPointerDown={unlockAudio}><Onboarding /><TouchFx /></div>;
+  const [loading, setLoading] = useState(true);
+  useEffect(() => { music(loading || !onboarded ? 'bgm_main' : 'bgm_flower'); }, [onboarded, loading]);
+  const cover = loading && <Loading ready={!!save} onDone={() => setLoading(false)} />;
+  if (!save) return <div className="app" onPointerDown={unlockAudio}>{cover}</div>;
+  if (!save.onboarded) return <div className="app" onPointerDown={unlockAudio}><Onboarding /><TouchFx />{cover}</div>;
 
   const Tab = TABS[tab];
   const Top = sheet && SHEETS[sheet.name];
@@ -37,6 +40,7 @@ function Shell() {
       {Top && <Top {...sheet.params} />}
       {toast && <div className="toast">{toast}</div>}
       <TouchFx />
+      {cover}
     </div>
   );
 }

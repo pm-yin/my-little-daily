@@ -217,3 +217,27 @@ img { -webkit-user-drag: none; user-select: none; }
 @keyframes pop-in { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @keyframes fade-in { from { opacity: 0; } }
 .levelup-card .btn { width: 100%; flex: none; }
+
+/* ---- opening loading screen (02_Loading from the Unity project) ---- */
+.loading {
+  position: absolute; inset: 0; z-index: 200; overflow: hidden;
+  background: #1f2a17; container-type: size;
+  transition: opacity 0.5s ease;
+}
+.loading.out { opacity: 0; pointer-events: none; }
+/* the picture covers the screen like object-fit: cover, so the bar can sit in picture coordinates */
+.loading-art {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: max(100cqw, 45cqh); aspect-ratio: 1080 / 2400;
+  background-size: 100% 100%;
+}
+/* the thin line under "Loading..." in the picture: x 338-737, y 1965-1968 of 1080 x 2400 */
+.loading-bar {
+  position: absolute; left: 31.3%; width: 37%; top: 81.85%; height: 0.3%;
+  border-radius: 99px; overflow: visible;
+}
+.loading-bar > div {
+  height: 100%; border-radius: 99px;
+  background: linear-gradient(90deg, #ffd98a, #fff4c9);
+  box-shadow: 0 0 0.12rem #ffe9a8, 0 0 0.3rem rgba(255, 214, 120, 0.75);
+}
