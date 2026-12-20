@@ -5,6 +5,7 @@ import { Flow, Sheet } from '../components/ui';
 import { ColorPicker } from './Onboarding';
 import { play } from '../lib/sound';
 import { isNative, platform, scheduleDailyReminder, shareText } from '../lib/platform';
+import { buildId, checkNow } from '../lib/update';
 
 const VERSION = '0.1.0';
 
@@ -73,7 +74,13 @@ export default function SettingsFlow() {
           <Row label={<span style={{ color: '#c0453a' }}>刪除所有資料</span>} hint="名字、日記、花牆都會清空，無法復原" onClick={() => { play('click'); setPanel('delete'); }} />
         </Section>
         <Section title="關於">
-          <Row label="版本"><span className="muted">{VERSION}（{isNative ? platform : 'web'}）</span></Row>
+          <Row label="版本"><span className="muted">{VERSION}・{buildId()}（{isNative ? platform : 'web'}）</span></Row>
+          {!isNative && <Row label="檢查更新" hint="剛推出的新版本，最多約 10 分鐘後才收得到" onClick={async () => {
+            play('click'); showToast('檢查中……');
+            const r = await checkNow();
+            if (r === 'latest') showToast('已經是最新版本了');
+            else if (r === 'offline') showToast('連不上網路，等等再試');
+          }} />}
           <Row label="聯絡我們" onClick={() => { window.location.href = 'mailto:support@example.com?subject=每天一點點 意見回饋'; }} hint="意見回饋、問題回報" />
         </Section>
       </div>
