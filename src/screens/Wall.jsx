@@ -7,6 +7,7 @@ import { MonthGrid } from './Diary';
 import { play } from '../lib/sound';
 import { tap } from '../lib/platform';
 import Deco from '../components/Deco';
+import { IconLock } from '../components/Icons';
 import { DECOS, DECO_MAP, THEMES, THEME_MAP, nextUnlock, lockInfo } from '../lib/decor';
 
 export const WALL_RATIO = 4 / 3; // height / width
@@ -353,7 +354,7 @@ export function ArrangeFlow() {
                 <div style={{ width: '1.05rem', height: '1.05rem', display: 'grid', placeItems: 'center' }}>
                   <Deco id={d.id} pet={save.pet} style={{ width: `${h / d.ratio}rem`, height: `${h}rem` }} />
                 </div>
-                <span>{locked ? `🔒 ${L.label}` : d.id === 'pet' ? save.pet.name : d.name}</span>
+                <span>{locked ? <><IconLock size="0.32rem" /> {L.label}</> : d.id === 'pet' ? save.pet.name : d.name}</span>
               </button>
             );
           })}
@@ -362,7 +363,7 @@ export function ArrangeFlow() {
             return (
               <button key={t.id} className={`${locked ? 'locked' : ''} ${theme === t.id ? 'on' : ''}`} aria-label={locked ? `${t.name}（${L.hint}）` : `換成${t.name}`} onClick={() => pickTheme(t)}>
                 <div className="theme-chip" style={{ background: t.bg }}><div style={{ background: t.rail }} /></div>
-                <span>{locked ? `🔒 ${L.label}` : t.name}</span>
+                <span>{locked ? <><IconLock size="0.32rem" /> {L.label}</> : t.name}</span>
               </button>
             );
           })}

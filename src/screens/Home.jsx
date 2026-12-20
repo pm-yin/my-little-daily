@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../lib/store';
 import { STAT_KEYS, HUNGRY_BELOW, ENERGY_LOW, headerDate, todayTasks, newDay, addAffection, levelProgress } from '../lib/game';
 import { Sheet } from '../components/ui';
+import { TaskIcon } from '../components/Icons';
 import JellyCreature from '../components/Jelly';
 import Wander from '../components/Wander';
 const Creature3D = lazy(() => import('../components/Creature3D'));
@@ -159,7 +160,7 @@ export function LetterSheet() {
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.22rem', overflowY: 'auto' }}>
         {tasks.map(t => (
           <div key={t.id} className="card" style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', opacity: t.done ? 0.55 : 1, border: '0.03rem solid #c9a487' }}>
-            <div style={{ fontSize: '0.6rem', width: '0.8rem', textAlign: 'center' }}>{t.done ? '✅' : t.locked ? '🔒' : '💌'}</div>
+            <TaskIcon id={t.id} done={t.done} locked={t.locked} size="1.15rem" />
             <div style={{ flex: 1 }}>
               <div style={{ fontWeight: 800, fontSize: '0.4rem' }}>{t.title}</div>
               <div className="muted" style={{ fontSize: '0.32rem', marginTop: '0.04rem' }}>{t.desc}</div>
