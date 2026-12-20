@@ -6,6 +6,20 @@ import { watchForUpdates } from './lib/update'
 
 watchForUpdates()
 
+// iPhone home-screen app with the content under the status bar: iOS reports a height that is short
+// by the status bar, leaving an empty strip at the bottom. There, use the whole screen's height.
+function fitHeight() {
+  const standalone = navigator.standalone || window.matchMedia?.('(display-mode: standalone)').matches
+  const portrait = window.innerHeight >= window.innerWidth
+  const h = standalone && portrait && /iPhone|iPad|iPod/.test(navigator.userAgent)
+    ? Math.max(window.innerHeight, window.screen.height)
+    : window.innerHeight
+  document.documentElement.style.setProperty('--root-h', `${h}px`)
+}
+fitHeight()
+window.addEventListener('resize', fitHeight)
+window.addEventListener('orientationchange', () => setTimeout(fitHeight, 300))
+
 // holding a picture or button must not pop up the phone's save / copy menu
 // (text you type into a box can still be copied)
 document.addEventListener('contextmenu', e => {

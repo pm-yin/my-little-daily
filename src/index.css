@@ -23,7 +23,9 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #e9dccd; }
 body { font-size: 0.42rem; overscroll-behavior: none; }
-#root { height: 100%; display: flex; justify-content: center; }
+/* pinned to the whole screen: on iPhone a 100% height stops above the home-indicator strip,
+   which then shows the page colour underneath */
+#root { position: fixed; top: 0; left: 0; right: 0; height: var(--root-h, 100%); display: flex; justify-content: center; }
 button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
 input, textarea { font: inherit; color: inherit; }
 img { -webkit-user-drag: none; user-select: none; }
