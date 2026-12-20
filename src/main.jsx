@@ -6,9 +6,6 @@ import { watchForUpdates } from './lib/update'
 
 watchForUpdates()
 
-// iPhone home-screen app: see #root in index.css
-if (navigator.standalone) document.documentElement.classList.add('ios-app')
-
 
 // holding a picture or button must not pop up the phone's save / copy menu
 // (text you type into a box can still be copied)

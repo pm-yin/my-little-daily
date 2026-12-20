@@ -28,11 +28,6 @@ body { font-size: 0.42rem; overscroll-behavior: none; }
 #root { position: fixed; top: 0; left: 0; right: 0; height: 100%; display: flex; justify-content: center; }
 /* iPhone home-screen app with the page drawn under the status bar (black-translucent): iOS gives the
    page a height that is short by exactly the status bar, leaving an empty strip at the bottom */
-/* iPhone home-screen app drawn under the status bar: iOS only lets the page paint the top 812 of an
-   874 screen and fills the strip below with the page background. So the page background takes the
-   colour of whatever is at the bottom right now (App.jsx), and the strip itself clears the home
-   indicator, so nothing needs to leave room for it */
-html.ios-app { --safe-bottom: 0px; transition: background-color .3s; }
 button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
 input, textarea { font: inherit; color: inherit; }
 img { -webkit-user-drag: none; user-select: none; }
