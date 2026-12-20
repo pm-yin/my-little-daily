@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useApp } from '../lib/store';
-import { MOODS, PAINT_COLORS, shortDate, newDay, feedOutcome, HUNGRY_BELOW, addAffection } from '../lib/game';
+import { MOODS, PAINT_COLORS, shortDate, newDay, feedOutcome, HUNGRY_BELOW, addAffection, FLOWER_TYPES, flowerTypeOf } from '../lib/game';
 import { DrawPad, DrawTools, Flow, Palette } from '../components/ui';
 import { art } from '../lib/art';
 import { bakeCreature, CREATURE_W, CREATURE_H } from '../lib/creatureArt';
@@ -9,7 +9,6 @@ const Creature3D = lazy(() => import('../components/Creature3D'));
 import { play } from '../lib/sound';
 import { shareImage, tap } from '../lib/platform';
 
-const MASK = `${import.meta.env.BASE_URL}art/flower_hydrangea.webp`;
 
 // ---------------------------------------------------------------- paint a day's flower
 export function PaintFlow({ params }) {
@@ -22,6 +21,11 @@ export function PaintFlow({ params }) {
   const [opacity, setOpacity] = useState(0.7);
   const [tool, setTool] = useState('pen');
   const base = MOODS[day.mood]?.color;
+  // which flower: the day's own, or another one picked here (a new kind starts unpainted)
+  const savedType = flowerTypeOf({ ...day, key });
+  const [type, setType] = useState(savedType);
+  const keepPaint = type === savedType && day.flower?.painted;
+  const MASK = art(`flower_${type}`);
 
   if (!day.finished) {
     return (
@@ -36,10 +40,10 @@ export function PaintFlow({ params }) {
     // painted layer = mood tint + strokes, multiplied over the white flower when shown
     const out = document.createElement('canvas'); out.width = out.height = 512;
     const g = out.getContext('2d');
-    if (!day.flower?.painted && base) { g.globalAlpha = 0.75; g.fillStyle = base; g.fillRect(0, 0, 512, 512); g.globalAlpha = 1; }
+    if (!keepPaint && base) { g.globalAlpha = 0.75; g.fillStyle = base; g.fillRect(0, 0, 512, 512); g.globalAlpha = 1; }
     g.drawImage(pad.current.canvas, 0, 0, 512, 512);
     const url = out.toDataURL('image/png');
-    updateDay(key, (d, s) => { d.flower = { painted: url, paintedAt: Date.now() }; s.stats.mood = Math.min(100, s.stats.mood + 5); });
+    updateDay(key, (d, s) => { d.flower = { painted: url, paintedAt: Date.now(), type }; s.stats.mood = Math.min(100, s.stats.mood + 5); });
     play('complete'); showToast('花朵種到花牆上了！'); back();
   };
   return (
@@ -50,10 +54,17 @@ export function PaintFlow({ params }) {
       </>}>
       <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 0 }}>
         <div style={{ position: 'relative', width: '8rem', height: `${8 * 945 / 890}rem`, maxHeight: '100%' }}>
-          <img src={art('flower_hydrangea')} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} draggable="false" />
-          {base && !day.flower?.painted && <div style={{ position: 'absolute', inset: 0, background: base, opacity: .75, WebkitMask: `url(${MASK}) center / 100% 100% no-repeat`, mask: `url(${MASK}) center / 100% 100% no-repeat`, mixBlendMode: 'multiply' }} />}
-          <DrawPad padRef={pad} color={color} size={size} opacity={opacity} tool={tool} maskUrl={MASK} initial={day.flower?.painted} style={{ position: 'absolute', inset: 0 }} />
+          <img src={MASK} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} draggable="false" />
+          {base && !keepPaint && <div style={{ position: 'absolute', inset: 0, background: base, opacity: .75, WebkitMask: `url(${MASK}) center / 100% 100% no-repeat`, mask: `url(${MASK}) center / 100% 100% no-repeat`, mixBlendMode: 'multiply' }} />}
+          <DrawPad key={type} padRef={pad} color={color} size={size} opacity={opacity} tool={tool} maskUrl={MASK} initial={keepPaint || undefined} style={{ position: 'absolute', inset: 0 }} />
         </div>
+      </div>
+      <div className="flower-kinds" role="radiogroup" aria-label="花的種類">
+        {FLOWER_TYPES.map(f => (
+          <button key={f.id} role="radio" aria-checked={type === f.id} className={type === f.id ? 'on' : ''} onClick={() => { play('click'); setType(f.id); }}>
+            <img src={art(`flower_${f.id}`)} alt="" draggable="false" /><span>{f.name}</span>
+          </button>
+        ))}
       </div>
       <div style={{ padding: '0.15rem 0' }}><DrawTools pad={pad} tool={tool} onTool={setTool} colorDot={color} /></div>
       <div style={{ background: 'var(--paper)', borderRadius: '0.6rem 0.6rem 0 0', padding: '0.3rem 0.5rem 0.1rem', boxShadow: '0 -0.04rem 0.15rem rgba(0,0,0,.05)' }}>
@@ -66,9 +77,10 @@ export function PaintFlow({ params }) {
 }
 
 // ---------------------------------------------------------------- feeding mission
-export function FeedFlow() {
+export function FeedFlow({ params = {} }) {
   const { save, update, updateDay, today, back } = useApp();
-  const [step, setStep] = useState('intro'); // intro -> draw -> eating -> done
+  // the picture of it by its empty bowl only when you came from its "I'm hungry" bubble
+  const [step, setStep] = useState(params.ask ? 'intro' : 'draw'); // (intro ->) draw -> eating -> done
   const [color, setColor] = useState(PAINT_COLORS[1]);
   const [tool, setTool] = useState('pen');
   const [size, setSize] = useState(22);
@@ -110,9 +122,9 @@ export function FeedFlow() {
   }
   if (step === 'draw') {
     return (
-      <Flow title="製作一份食物給牠" sub="畫好輪廓後，用油漆桶把它填滿顏色吧！" onBack={() => setStep('intro')}
+      <Flow title="製作一份食物給牠" sub="畫好輪廓後，用油漆桶把它填滿顏色吧！" onBack={params.ask ? () => setStep('intro') : back}
         actions={<>
-          <button className="btn btn-ghost" onClick={() => { play('back'); setStep('intro'); }}>上一步</button>
+          <button className="btn btn-ghost" onClick={() => { play('back'); if (params.ask) setStep('intro'); else back(); }}>{params.ask ? '上一步' : '等等再說'}</button>
           <button className="btn btn-primary" onClick={submit}>送出</button>
         </>}>
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '0.16rem', minHeight: 0 }}>

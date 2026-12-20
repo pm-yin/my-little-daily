@@ -63,6 +63,7 @@ export default function Home() {
       }
     });
   }, [shakeOn, face]); // eslint-disable-line react-hooks/exhaustive-deps
+  const hungry = save.stats.fullness < HUNGRY_BELOW;
   const askShake = () => { if (shakeOn) enableShake(); };   // iOS: motion permission needs a tap
 
   // tip the phone hard to one side, or keep tapping the room on one side of it: it zooms off that
@@ -150,6 +151,11 @@ export default function Home() {
         {/* it floats around the room by itself; asleep or hungry it stays in the middle */}
         <div style={{ position: 'absolute', inset: '0 0 1.6rem 0' }}>
           <Wander active={!face} apiRef={wander} onBonk={onBonk} onUp={onUp}>
+            {hungry && (
+              <button className="hungry-bubble" onClick={e => { e.stopPropagation(); play('switch'); open('feed', { ask: true }); }}>
+                肚子餓了……
+              </button>
+            )}
             {use3d
               ? <Suspense fallback={<div style={{ width: '7.4rem', height: '8.3rem' }} />}>
                   <Creature3D onMoveBy={(dx, dy) => wander.current?.moveBy(dx, dy)} apiRef={jelly} pet={save.pet} mood={save.stats.mood} width={7.4} face={face} say={say} onTap={onTap} onPet={onPet} onAnnoyed={onAnnoyed} onDizzy={() => speak('頭好暈……')} onFail={() => setNo3d(true)} />

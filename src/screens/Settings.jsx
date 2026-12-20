@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useApp } from '../lib/store';
 import { enableShake } from '../lib/shake';
 import { Flow, Sheet } from '../components/ui';
@@ -39,6 +39,18 @@ export default function SettingsFlow() {
   const { save, update, showToast, resetAll, back } = useApp();
   const [panel, setPanel] = useState(null);
   const [name, setName] = useState(save.pet.name);
+  // bring back a backup made with 匯出我的資料 (e.g. after re-adding the app to the home screen)
+  const importFile = useRef(null);
+  const importBackup = async e => {
+    const f = e.target.files?.[0]; e.target.value = '';
+    if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      if (!data || typeof data !== 'object' || !data.pet || !data.days) throw new Error('not a backup');
+      if (!window.confirm(`要用這份備份（${data.pet.name || '小生物'}，${Object.keys(data.days).length} 天的紀錄）取代現在的資料嗎？`)) return;
+      update(() => data); play('save'); showToast('備份已匯入');
+    } catch { showToast('這不是「每天一點點」的備份檔'); }
+  };
   const set = (k, v) => update(s => { s.settings[k] = v; return s; });
 
   const reminder = async (enabled, time = save.settings.reminderTime) => {
@@ -70,6 +82,8 @@ export default function SettingsFlow() {
             <Toggle label="用 AI 整理日記" on={!!save.settings.aiConsent} onChange={v => set('aiConsent', v)} />
           </Row>
           <Row label="匯出我的資料" hint="下載一份 JSON 備份" onClick={async () => { play('click'); await shareText(JSON.stringify(save, null, 2), `my-little-daily-${new Date().toISOString().slice(0, 10)}.json`); }} />
+          <Row label="匯入備份" hint="選一份之前匯出的 JSON 檔" onClick={() => { play('click'); importFile.current?.click(); }} />
+          <input ref={importFile} type="file" accept="application/json,.json" hidden onChange={importBackup} />
           <Row label="隱私權政策" onClick={() => setPanel('privacy')} />
           <Row label={<span style={{ color: '#c0453a' }}>刪除所有資料</span>} hint="名字、日記、花牆都會清空，無法復原" onClick={() => { play('click'); setPanel('delete'); }} />
         </Section>

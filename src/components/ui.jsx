@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../lib/store';
-import { BODY_COLORS, BELLY_COLORS, BLUSH_COLORS, MOODS } from '../lib/game';
+import { BODY_COLORS, BELLY_COLORS, BLUSH_COLORS, MOODS, flowerTypeOf } from '../lib/game';
 import { play, unlockAudio } from '../lib/sound';
 import { tap } from '../lib/platform';
 
@@ -35,11 +35,14 @@ export function Creature({ pet, width = 6.9, className = '', style, onTap, say }
 export function Flower({ day, size = 2, className = '', style }) {
   const color = day && day.mood ? MOODS[day.mood]?.color : null;
   const bud = !day || !day.finished;
+  const type = flowerTypeOf(day);
+  const m = `url(${art(`flower_${type}`)}) center / 100% 100% no-repeat`;
+  const mask = { WebkitMask: m, mask: m };
   return (
     <div className={`flower ${bud ? 'bud' : ''} ${className}`} style={{ width: `${size}rem`, height: `${size * 945 / 890}rem`, ...style }}>
-      <img src={art('flower_hydrangea')} alt="" draggable="false" />
-      {color && !day.flower?.painted && <div className="tint" style={{ background: color, opacity: .75 }} />}
-      {day?.flower?.painted && <img className="paint" src={day.flower.painted} alt="" draggable="false" />}
+      <img src={art(`flower_${type}`)} alt="" draggable="false" />
+      {color && !day.flower?.painted && <div className="tint" style={{ background: color, opacity: .75, ...mask }} />}
+      {day?.flower?.painted && <img className="paint" src={day.flower.painted} alt="" draggable="false" style={mask} />}
     </div>
   );
 }

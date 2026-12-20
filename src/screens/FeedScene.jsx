@@ -265,10 +265,10 @@ export default function FeedScene({ pet, food, bites: BITES = 3, full = false, o
         : <div className="feed-bg" style={{ backgroundImage: `url(${art('bg_living')})` }} />}
       <div className="feed-creature">
         {use3d
-          ? <Suspense fallback={<div style={{ width: '5.4rem', height: '6.05rem' }} />}>
-              <Creature3D pet={pet} mood={mood} width={5.4} face={near ? (full ? 'nervous' : 'aah') : null} say={say} apiRef={api} idle={false} onFail={() => setNo3d(true)} />
+          ? <Suspense fallback={<div style={{ width: '6.8rem', height: '7.6rem' }} />}>
+              <Creature3D pet={pet} mood={mood} width={6.8} face={near ? (full ? 'nervous' : 'aah') : null} say={say} apiRef={api} idle={false} onFail={() => setNo3d(true)} />
             </Suspense>
-          : <JellyCreature pet={pet} width={5.4} face={near ? (full ? 'nervous' : 'aah') : null} say={say} apiRef={api} idle={false} />}
+          : <JellyCreature pet={pet} width={6.8} face={near ? (full ? 'nervous' : 'aah') : null} say={say} apiRef={api} idle={false} />}
       </div>
       <canvas ref={cv} aria-label="你畫的食物，拖到小生物嘴邊" role="img"
         className={`feed-food ${moving ? 'moving' : ''} ${ready && !(done && !full) ? '' : 'hidden'} ${done && full ? 'left-over' : ''}`}

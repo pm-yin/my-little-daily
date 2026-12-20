@@ -22,6 +22,26 @@ export const MOODS = {
 };
 export const MOOD_NAMES = Object.keys(MOODS);
 
+// The kinds of flower a day can grow. Each picture is white so the mood colour and the paint show on it.
+export const FLOWER_TYPES = [
+  { id: 'hydrangea', name: '繡球花' },
+  { id: 'peony', name: '牡丹' },
+  { id: 'plumeria', name: '雞蛋花' },
+  { id: 'cosmos', name: '波斯菊' },
+  { id: 'daisy', name: '雛菊' },
+  { id: 'tulip', name: '鬱金香' },
+  { id: 'sakura', name: '櫻花' },
+];
+// a day's flower: the one picked when painting; a flower painted before there was a choice stays a
+// hydrangea; otherwise each day grows its own kind (always the same one for that day)
+export function flowerTypeOf(day) {
+  if (day?.flower?.type) return day.flower.type;
+  if (day?.flower?.painted) return 'hydrangea';
+  const k = String(day?.key || '');
+  let h = 0; for (let i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) >>> 0;
+  return FLOWER_TYPES[h % FLOWER_TYPES.length].id;
+}
+
 export const STAT_KEYS = [
   { key: 'fullness', label: '飽足感', icon: 'st_fullness', color: '#F9C9A4' },
   { key: 'energy', label: '精神', icon: 'st_fatigue', color: '#E3CCF5' },

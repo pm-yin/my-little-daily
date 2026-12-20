@@ -282,6 +282,17 @@ export default function Creature3D({ onMoveBy, pet, mood: moodStat = 70, width =
       const limbHits = ['Arm_L', 'Arm_R', 'Leg_L', 'Leg_R'].map(k => meshes[k]).filter(Boolean);
       const swing = new THREE.Quaternion(), IDQ = new THREE.Quaternion();
       const gTint = new THREE.Color(), WARM = new THREE.Color('#ffc46b'), COOL = new THREE.Color('#8fa8d8'), ROSY = new THREE.Color('#ff9fb4'), WHITE = new THREE.Color('#ffffff');
+      const feelBase = new THREE.Color(), feelWant = new THREE.Color();
+      const c = h => new THREE.Color(h);
+      const FEEL = {
+        love: c('#ff6f9f'), kiss: c('#ff6f9f'), shy: c('#ff8fb3'),
+        happy: c('#ffcf5c'), laugh: c('#ffcf5c'), cheer: c('#ffd84d'), star: c('#ffe066'), wink: c('#ffc86b'),
+        surprise: c('#fff3a8'), aah: c('#ffb46b'), nervous: c('#ff9f5c'),
+        annoyed: c('#ff5a3c'), dizzy: c('#8ee08f'),
+        sad: c('#6f9cff'), cry: c('#5f8cff'),
+        sleep: c('#a993ff'), yawn: c('#c0b0ee'),
+      };
+      void ROSY;
       // the light inside the belly: a glowing ball (soft halo + bright core) that follows the belly
       const belly = meshes.Body_Inner || null;
       const bellyCentre = new THREE.Vector3(), glowAt = new THREE.Vector3();
@@ -460,10 +471,15 @@ export default function Creature3D({ onMoveBy, pet, mood: moodStat = 70, width =
           T.glowShown = (T.glowShown || 0) + (T.glow - (T.glowShown || 0)) * Math.min(1, dt * 6);
           const g = T.glowShown;
           // happy: warm and golden-pink; low: cool and dim; touches tint it rosy
-          gTint.copy(T.belly);
-          if (m >= 0.5) gTint.lerp(WARM, (m - 0.5) * 0.7); else gTint.lerp(COOL, (0.5 - m) * 1.2);
-          if (st.face === 'sad' || st.face === 'annoyed') gTint.lerp(COOL, 0.25);
-          if (g > 0) gTint.lerp(ROSY, Math.min(0.5, g * 0.35)); else gTint.lerp(COOL, Math.min(0.5, -g * 0.6));
+          // what it feels right now (its reaction, else its state) tints the light; it eases from colour to colour
+          const base = feelBase.copy(T.belly);
+          if (m >= 0.5) base.lerp(WARM, (m - 0.5) * 0.7); else base.lerp(COOL, (0.5 - m) * 1.2);
+          const feel = FEEL[st.mood] || FEEL[st.face];
+          const want = feel ? feelWant.copy(T.belly).lerp(feel, 0.8) : base;
+          if (!T.feel) T.feel = want.clone();
+          T.feel.lerp(want, Math.min(1, dt * (feel ? 4 : 1.5)));
+          gTint.copy(T.feel);
+          if (g > 0) gTint.lerp(WHITE, Math.min(0.3, g * 0.2)); else gTint.lerp(COOL, Math.min(0.5, -g * 0.6));
           const breathe = 0.5 + 0.5 * Math.sin(t * Math.PI * 2 / (st.asleep ? 4.6 : 3.4));
           const level = Math.max(0.04, (st.asleep ? 0.12 : 0.18 + 0.32 * m) + 0.06 * breathe + 0.9 * g);
           T.mats.inner.emissive.copy(gTint);
@@ -602,7 +618,7 @@ export default function Creature3D({ onMoveBy, pet, mood: moodStat = 70, width =
         // drop whatever the first finger was doing
         const d = drag.current; drag.current = null; clearTimers();
         const T = three.current;
-        if (T) { T.grab = null; T.pull = null; T.drag = true; T.stopOneShot?.(); }
+        if (T) { T.grab = null; T.pull = null; T.drag = true; T.stopOneShot?.(); T.spinY.v = 0; T.spinX.v = 0; }
         void d;
         two.current = { d0: Math.hypot(b.x - a.x, b.y - a.y) || 1, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, k: 1, moved: false };
         setMood('surprise'); haptic(); glowUp(0.4);
@@ -647,6 +663,15 @@ export default function Creature3D({ onMoveBy, pet, mood: moodStat = 70, width =
 
   const down = e => {
     if (two.current) return;
+    // touched while spinning: catch it (it turns back to face you) instead of pulling a spinning body
+    {
+      const T = three.current;
+      if (T && (Math.abs(T.spinY.v) > 0.4 || Math.abs(T.spinX.v) > 0.4 || Math.abs(T.spinY.a) > 0.05 || Math.abs(T.spinX.a) > 0.05)) {
+        T.spinY.v = 0; T.spinX.v = 0; T.pull = null;
+        clearTimers(); setMood('surprise'); haptic(); timers.current.push(setTimeout(() => setMood(null), 700));
+        return;
+      }
+    }
     if (!fingers.current.size) fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const r = host.current.getBoundingClientRect(), sr = stage.current.getBoundingClientRect();
     const u = (e.clientX - r.left) / r.width, v = (e.clientY - r.top) / r.height;
