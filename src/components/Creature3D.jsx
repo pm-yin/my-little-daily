@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { BODY_COLORS, BELLY_COLORS, BLUSH_COLORS } from '../lib/game';
 import { bakeFace, FACE_BOX } from '../lib/creatureArt';
 import { art } from '../lib/art';
@@ -65,6 +66,17 @@ function loadModel() {
 }
 
 // soft round blush spot
+// soft round light: white hot middle fading out (tinted by the material colour, added onto the scene)
+function glowTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.18, 'rgba(255,255,255,0.85)');
+  gr.addColorStop(0.45, 'rgba(255,255,255,0.32)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
+
 function blushTexture(color) {
   const c = document.createElement('canvas'); c.width = c.height = 64;
   const g = c.getContext('2d');
@@ -108,6 +120,14 @@ export default function Creature3D({ pet, mood: moodStat = 70, width = 6, face =
     Object.assign(renderer.domElement.style, { width: '100%', height: '100%', display: 'block' });
 
     const scene = new THREE.Scene();
+    // something light to reflect: without it the glossy coat mirrors black at the edges, which shows as
+    // dark smudges when it turns
+    try {
+      const pm = new THREE.PMREMGenerator(renderer);
+      scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+      scene.environmentIntensity = 0.55;
+      pm.dispose();
+    } catch { /* plain lights only */ }
     const camera = new THREE.PerspectiveCamera(26, 1, 0.01, 100);
     scene.add(new THREE.HemisphereLight(0xfffaf3, 0xf0d6c2, 2.4));
     scene.add(new THREE.AmbientLight(0xffffff, 0.6));
@@ -261,7 +281,17 @@ export default function Creature3D({ pet, mood: moodStat = 70, width = 6, face =
       // arm and leg meshes hang off their bones: a touch on one grabs that bone
       const limbHits = ['Arm_L', 'Arm_R', 'Leg_L', 'Leg_R'].map(k => meshes[k]).filter(Boolean);
       const swing = new THREE.Quaternion(), IDQ = new THREE.Quaternion();
-      const gTint = new THREE.Color(), WARM = new THREE.Color('#ffc46b'), COOL = new THREE.Color('#8fa8d8'), ROSY = new THREE.Color('#ff9fb4');
+      const gTint = new THREE.Color(), WARM = new THREE.Color('#ffc46b'), COOL = new THREE.Color('#8fa8d8'), ROSY = new THREE.Color('#ff9fb4'), WHITE = new THREE.Color('#ffffff');
+      // the light inside the belly: a glowing ball (soft halo + bright core) that follows the belly
+      const belly = meshes.Body_Inner || null;
+      const bellyCentre = new THREE.Vector3(), glowAt = new THREE.Vector3();
+      if (belly) { belly.geometry.computeBoundingBox(); belly.geometry.boundingBox.getCenter(bellyCentre); }
+      const glowTex = glowTexture();
+      const glowMat = (o) => new THREE.SpriteMaterial({ map: glowTex, transparent: true, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, toneMapped: false, opacity: o });
+      const halo = new THREE.Sprite(glowMat(0.5)), core = new THREE.Sprite(glowMat(0.6));
+      halo.renderOrder = 2.5; core.renderOrder = 2.6;
+      if (belly) scene.add(halo, core);
+      const glowSize = size.y;
       const faceMesh = meshes.FacePlane || null, faceParts = ['FacePlane', 'Blush_L', 'Blush_R'].map(k => meshes[k]).filter(Boolean);
       const fP = new THREE.Vector3(), fN = new THREE.Vector3(), fC = new THREE.Vector3(), fM = new THREE.Matrix3();
       // which face-plane vertex sits on the mouth: the drawn mouth is at (344, 304) of the sprite
@@ -434,6 +464,16 @@ export default function Creature3D({ pet, mood: moodStat = 70, width = 6, face =
           T.mats.inner.emissive.copy(gTint);
           T.mats.inner.emissiveIntensity = level;
           T.mats.outer.emissive.copy(gTint).multiplyScalar(Math.max(0, 0.08 + 0.22 * g));
+          if (belly) {
+            belly.localToWorld(glowAt.copy(bellyCentre));
+            const lv = Math.max(0.05, Math.min(1.25, (st.asleep ? 0.3 : 0.45 + 0.4 * m) + 0.12 * breathe + 0.7 * g));
+            halo.position.copy(glowAt); core.position.copy(glowAt);
+            halo.material.color.copy(gTint); core.material.color.copy(gTint).lerp(WHITE, 0.35);
+            halo.material.opacity = Math.min(1, 0.55 * lv);
+            core.material.opacity = Math.min(1, 0.75 * lv);
+            const hs = glowSize * (0.62 + 0.1 * breathe + 0.18 * Math.max(0, g)), cs = glowSize * (0.26 + 0.04 * breathe + 0.08 * Math.max(0, g));
+            halo.scale.set(hs, hs, 1); core.scale.set(cs, cs, 1);
+          }
         }
         // face and blush are drawn over the body (so its curve never cuts into them); hide them from behind
         if (faceMesh) {
@@ -587,13 +627,23 @@ export default function Creature3D({ pet, mood: moodStat = 70, width = 6, face =
     if (!d.annoyed && !d.head && Math.hypot(mx, my) > d.w * 0.45) { d.annoyed = true; setMood('annoyed'); glowUp(-0.9); cb.current.onAnnoyed?.(); }
   };
   // a fast flick (finger still moving fast when it lets go) spins it that way
+  const flickPrev = useRef(null);
   const tryFlick = (d, T) => {
     const now = performance.now(), tr = d.trail.filter(q => now - q.t < 110);
     if ((d.moved || d.held || d.grab) && tr.length >= 2) {
       const a = tr[0], b = tr.at(-1), dt = Math.max(16, b.t - a.t);
       const vx = (b.x - a.x) / dt, vy = (b.y - a.y) / dt, sp = Math.hypot(vx, vy);   // px per ms
-      if (sp > 0.75 && now - d.t0 < 700) {
+      if (sp > 0.9 && now - d.t0 < 700) {
         const horiz = Math.abs(vx) >= Math.abs(vy);
+        // one swipe only wobbles it; a second swipe the same way soon after sets it spinning
+        const dir = horiz ? (vx > 0 ? 'r' : 'l') : (vy > 0 ? 'd' : 'u');
+        const prev = flickPrev.current; flickPrev.current = { dir, t: now };
+        if (!prev || prev.dir !== dir || now - prev.t > 1200) {
+          for (const j of T.jelly) j.vel.add(new THREE.Vector3(horiz ? Math.sign(vx) : 0, horiz ? 0 : -Math.sign(vy), 0).multiplyScalar(0.35 * T.scale));
+          setMood('surprise'); clearTimers(); timers.current.push(setTimeout(() => setMood(null), 700));
+          return true;
+        }
+        flickPrev.current = null;
         const S = horiz ? T.spinY : T.spinX;
         S.v = Math.max(-34, Math.min(34, S.v + (horiz ? vx : vy) * 9 * (720 / d.w)));
         const turns = Math.abs(S.v) / 9;

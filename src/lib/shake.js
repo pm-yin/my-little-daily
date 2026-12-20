@@ -17,7 +17,17 @@ export async function enableShake() {
   if (!shakeSupported()) return false;
   if (granted) return true;
   try { granted = (await DeviceMotionEvent.requestPermission()) === 'granted'; } catch { granted = false; }
+  // tilting uses the orientation sensor, which iOS asks about separately (same dialog wording)
+  try { if (granted && typeof DeviceOrientationEvent?.requestPermission === 'function') await DeviceOrientationEvent.requestPermission(); } catch { /* tilt just won't work */ }
   return granted;
+}
+
+// cb(gamma) with the phone's left/right tilt in degrees (-90 left side down … +90 right side down)
+export function onTilt(cb) {
+  if (typeof window === 'undefined' || !('DeviceOrientationEvent' in window)) return () => {};
+  const h = e => { if (e.gamma != null) cb(e.gamma); };
+  window.addEventListener('deviceorientation', h);
+  return () => window.removeEventListener('deviceorientation', h);
 }
 export const shakeEnabled = () => granted;
 

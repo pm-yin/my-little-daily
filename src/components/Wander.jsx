@@ -6,12 +6,16 @@ import { useEffect, useRef } from 'react';
 const rand = (a, b) => a + Math.random() * (b - a);
 const ease = p => (p < 0.5 ? 4 * p * p * p : 1 - (-2 * p + 2) ** 3 / 2);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const s0 = st => 1 + clamp(st.y, -0.3, 0.3) * 0.5;
 
-export default function Wander({ active = true, range = { x: 0.2, up: 0.2, down: 0.06 }, children }) {
+// apiRef.dash(side): it zooms off to the left (-1) or right (+1) wall, smacks into it, falls over,
+// lies there a moment and floats back. onBonk(side) fires on impact, onUp when it gets back up.
+// apiRef.side(clientX): which side of it a screen point is (-1 / +1).
+export default function Wander({ active = true, range = { x: 0.2, up: 0.2, down: 0.06 }, apiRef, onBonk, onUp, children }) {
   const area = useRef(null);
   const body = useRef(null);
-  const cfg = useRef({ active, range });
-  useEffect(() => { cfg.current = { active, range }; });
+  const cfg = useRef({ active, range, onBonk, onUp });
+  useEffect(() => { cfg.current = { active, range, onBonk, onUp }; });
 
   useEffect(() => {
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
@@ -21,8 +25,18 @@ export default function Wander({ active = true, range = { x: 0.2, up: 0.2, down:
       nextAt: performance.now() + rand(3000, 6000),
       heldUntil: 0,
     };
-    const hold = () => { st.heldUntil = performance.now() + 5000; st.flight = null; };
+    const hold = () => { if (st.stunt) return; st.heldUntil = performance.now() + 5000; st.flight = null; };
     const el = area.current;
+    if (apiRef) apiRef.current = {
+      dash: side => {
+        if (st.stunt) return false;
+        st.flight = null; st.heldUntil = 0;
+        st.stunt = { phase: 'dash', side, t0: performance.now(), x0: st.x, y0: st.y, rot: 0, sx: 1 };
+        return true;
+      },
+      busy: () => !!st.stunt,
+      side: clientX => { const r = body.current.getBoundingClientRect(); return clientX < r.left + r.width / 2 ? -1 : 1; },
+    };
     el.addEventListener('pointerdown', hold, true);
 
     let raf;
@@ -32,6 +46,40 @@ export default function Wander({ active = true, range = { x: 0.2, up: 0.2, down:
       if (!r.width) return;
       const { active: on, range: R } = cfg.current;
       const held = now < st.heldUntil;
+      // the dash into the wall: speed up, smack (squash flat against it), tip over, lie there, get up
+      if (st.stunt) {
+        const S = st.stunt, t = (now - S.t0) / 1000;
+        const b = body.current.getBoundingClientRect();
+        const wall = clamp(0.5 - (b.width / s0(st) * 0.33) / r.width, 0.05, 0.48);   // its side touches the screen edge
+        if (S.phase === 'dash') {
+          const dist = 1.6 * t * t + 0.25 * t;                      // accelerating
+          st.x = S.x0 + S.side * dist; st.y = S.y0 + (0.04 - S.y0) * Math.min(1, t * 2);
+          st.tilt = S.side * Math.min(18, t * 60);
+          if (S.side * st.x >= wall) { st.x = S.side * wall; S.phase = 'bonk'; S.t0 = now; cfg.current.onBonk?.(S.side); }
+        } else if (S.phase === 'bonk') {
+          const k = Math.min(1, t / 0.12);                          // flatten against the wall, then bounce off
+          S.sx = t < 0.12 ? 1 - 0.28 * k : 1 - 0.28 * Math.max(0, 1 - (t - 0.12) / 0.25) * Math.cos((t - 0.12) * 18);
+          st.x = S.side * (wall - (t > 0.12 ? Math.min(0.05, (t - 0.12) * 0.25) : 0));
+          if (t > 0.4) { S.phase = 'fall'; S.t0 = now; S.xf = st.x; }
+        } else if (S.phase === 'fall') {
+          const p = Math.min(1, t / 0.45), bounce = p < 1 ? 0 : 0;
+          const e = 1 - (1 - p) * (1 - p);
+          S.rot = -S.side * (82 * e + bounce); st.tilt = 0; S.sx = 1;
+          st.y = 0.04 + 0.09 * e;
+          if (t > 0.45 + 1.8) { S.phase = 'up'; S.t0 = now; }
+        } else if (S.phase === 'up') {
+          const p = Math.min(1, t / 0.6), e = p * p * (3 - 2 * p);
+          S.rot = -S.side * 82 * (1 - e) + Math.sin(p * Math.PI) * S.side * 8;
+          st.y = 0.13 - 0.09 * e - 0.05 * Math.sin(p * Math.PI);
+          if (p >= 1) {
+            st.stunt = null; S.rot = 0; cfg.current.onUp?.();
+            st.flight = { from: { x: st.x, y: st.y }, to: { x: 0, y: 0 }, ctrl: { x: st.x / 2, y: st.y - 0.1 }, t0: now, dur: 2400, wob: 0.015 };
+          }
+        }
+        const sc = s0(st);
+        body.current.style.transform = `translate(${st.x * r.width}px, ${st.y * r.height}px) rotate(${(st.tilt || 0) + (S.rot || 0)}deg) scale(${sc * (S.sx || 1)}, ${sc * (2 - (S.sx || 1))})`;
+        return;
+      }
       if (!st.flight && !held) {
         if (!on && (Math.abs(st.x) > 0.01 || Math.abs(st.y) > 0.01)) {
           st.flight = { from: { x: st.x, y: st.y }, to: { x: 0, y: 0 }, ctrl: { x: st.x / 2, y: st.y / 2 }, t0: now, dur: 2600, wob: 0 };
@@ -65,12 +113,12 @@ export default function Wander({ active = true, range = { x: 0.2, up: 0.2, down:
       // lean into the direction of travel, settle back when hovering
       st.tilt += (clamp(vx * 1600, -12, 12) - st.tilt) * 0.08;
       if (Math.abs(st.tilt) < 0.01) st.tilt = 0;
-      const s = 1 + clamp(st.y, -0.3, 0.3) * 0.5;   // higher up = a bit further away
+      const s = s0(st);   // higher up = a bit further away
       body.current.style.transform = `translate(${st.x * r.width}px, ${st.y * r.height}px) rotate(${st.tilt}deg) scale(${s})`;
     };
     raf = requestAnimationFrame(frame);
     return () => { cancelAnimationFrame(raf); el.removeEventListener('pointerdown', hold, true); };
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div ref={area} style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>

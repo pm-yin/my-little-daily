@@ -231,10 +231,18 @@ img { -webkit-user-drag: none; user-select: none; }
   width: max(100cqw, 45cqh); aspect-ratio: 1080 / 2400;
   background-size: 100% 100%;
 }
-/* the thin line under "Loading..." in the picture: x 338-737, y 1965-1968 of 1080 x 2400 */
+/* "Loading..." and its line, drawn where the original picture had them (x 338-737, y 1965 of 1080 x 2400);
+   the picture itself is a copy with those painted out, so they can fade away when loading is done */
+.loading-progress { position: absolute; inset: 0; transition: opacity .4s ease; pointer-events: none; }
+.loading-progress.gone { opacity: 0; }
+.loading-text {
+  position: absolute; left: 0; right: 0; top: 79.1%; transform: translateY(-50%); text-align: center;
+  color: #fff; font-weight: 800; font-size: 0.56rem; letter-spacing: 0.01em;
+  font-family: "Poppins", "Avenir Next", "Nunito", system-ui, sans-serif;
+}
 .loading-bar {
   position: absolute; left: 31.3%; width: 37%; top: 81.85%; height: 0.3%;
-  border-radius: 99px; overflow: visible;
+  border-radius: 99px; overflow: visible; background: rgba(232, 222, 248, 0.95);
 }
 .loading-bar > div {
   height: 100%; border-radius: 99px;
@@ -242,8 +250,8 @@ img { -webkit-user-drag: none; user-select: none; }
   box-shadow: 0 0 0.12rem #ffe9a8, 0 0 0.3rem rgba(255, 214, 120, 0.75);
 }
 .loading-enter {
-  /* halfway between the creature in the picture (feet at ~55%) and the loading bar (82%) */
-  position: absolute; left: 50%; top: 68%; transform: translate(-50%, -50%);
+  /* where "Loading..." was, once the bar has gone */
+  position: absolute; left: 50%; top: 80.5%; transform: translate(-50%, -50%);
   border: 0; background: rgba(42, 50, 26, 0.86); color: #fff8e6;
   font: inherit; font-weight: 800; font-size: 0.42rem; letter-spacing: 0.04em; white-space: nowrap;
   padding: 0.2rem 0.55rem; border-radius: 99px;

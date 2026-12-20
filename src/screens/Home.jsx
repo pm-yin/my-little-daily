@@ -7,7 +7,7 @@ import { HOME_BGS, getPhoto, savePhoto } from '../lib/background';
 import JellyCreature from '../components/Jelly';
 import Wander from '../components/Wander';
 const Creature3D = lazy(() => import('../components/Creature3D'));
-import { enableShake, onShake } from '../lib/shake';
+import { enableShake, onShake, onTilt } from '../lib/shake';
 import { art } from '../lib/art';
 import { unlockedAtLevel, DECOS, THEMES } from '../lib/decor';
 import { play } from '../lib/sound';
@@ -65,6 +65,42 @@ export default function Home() {
   }, [shakeOn, face]); // eslint-disable-line react-hooks/exhaustive-deps
   const askShake = () => { if (shakeOn) enableShake(); };   // iOS: motion permission needs a tap
 
+  // tip the phone hard to one side, or keep tapping the room on one side of it: it zooms off that
+  // way, smacks into the wall and falls over
+  const wander = useRef(null);
+  const dash = side => {
+    if (face === 'sleep' || !wander.current?.dash(side)) return;
+    jelly.current?.perform('flap', [['surprise', 0]], null, 1.2);
+    speak(side < 0 ? '哇哇哇——往左滑了！' : '哇哇哇——往右滑了！');
+  };
+  const dashRef = useRef(dash);
+  useEffect(() => { dashRef.current = dash; });
+  useEffect(() => {
+    if (!shakeOn) return undefined;
+    let since = 0, sideNow = 0, last = 0;
+    return onTilt(g => {
+      const side = g > 25 ? 1 : g < -25 ? -1 : 0, t = performance.now();
+      if (side !== sideNow) { sideNow = side; since = t; return; }
+      if (side && t - since > 450 && t - last > 4500 && !wander.current?.busy()) { last = t; dashRef.current(side); }
+    });
+  }, [shakeOn]);
+  const taps = useRef([]);
+  const roomTap = e => {
+    if (e.target.closest('button, .jelly, .creature3d, .tabbar, .speech, .sheet')) return;
+    const side = wander.current?.side(e.clientX); if (!side) return;
+    const t = performance.now();
+    taps.current = [...taps.current.filter(x => t - x.t < 1600 && x.side === side), { t, side }];
+    if (taps.current.length >= 3) { taps.current = []; dash(side); }
+  };
+  const onBonk = () => {
+    play('discard'); tap();
+    jelly.current?.jolt(2.2);
+    jelly.current?.perform('stagger', [['surprise', 0], ['dizzy', 0.3]], null, 2.4);
+    speak('哎呦！');
+    update(s => { s.stats.mood = Math.max(0, s.stats.mood - 1); return s; });
+  };
+  const onUp = () => { jelly.current?.perform('wiggle', [['cry', 0], ['happy', 1.2]], null, 0.6); speak('好痛……下次小心一點'); };
+
   const onTap = () => { askShake(); speak(IDLE_LINES[Math.floor(Math.random() * IDLE_LINES.length)]); cheer(0.5); };
   const onPet = () => { askShake(); speak('好舒服～'); cheer(1); };
   const onAnnoyed = () => speak('不要一直拉我啦！');
@@ -78,7 +114,7 @@ export default function Home() {
   const closeLevelUp = () => { play('click'); update(s => { s.seenLevel = prog.lv; return s; }); };
 
   return (
-    <section className="screen with-tabs">
+    <section className="screen with-tabs" onPointerDown={roomTap}>
       <HomeBackground mode={save.settings.homeBg || 'bedroom'} />
       <header style={{ position: 'relative', padding: 'calc(var(--safe-top) + 0.75rem) 0.55rem 0', display: 'flex', justifyContent: 'space-between' }}>
         <div>
@@ -113,7 +149,7 @@ export default function Home() {
       <div style={{ position: 'relative', flex: 1 }}>
         {/* it floats around the room by itself; asleep or hungry it stays in the middle */}
         <div style={{ position: 'absolute', inset: '0 0 1.6rem 0' }}>
-          <Wander active={!face}>
+          <Wander active={!face} apiRef={wander} onBonk={onBonk} onUp={onUp}>
             {use3d
               ? <Suspense fallback={<div style={{ width: '7.4rem', height: '8.3rem' }} />}>
                   <Creature3D apiRef={jelly} pet={save.pet} mood={save.stats.mood} width={7.4} face={face} say={say} onTap={onTap} onPet={onPet} onAnnoyed={onAnnoyed} onDizzy={() => speak('頭好暈……')} onFail={() => setNo3d(true)} />

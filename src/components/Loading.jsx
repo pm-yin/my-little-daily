@@ -8,7 +8,7 @@ import { play, unlockAudio } from '../lib/sound';
 // MAX_MS even if something is slow (the app keeps loading the rest behind it).
 
 const BASE = import.meta.env.BASE_URL;
-const IMAGES = ['bg_bedroom', 'bg_living', 'creature', 'creature_blank', 'creature_noblush', 'creature_blank_noblush', 'face_smile', 'face_happy',
+const IMAGES = ['loading_clean', 'bg_bedroom', 'bg_living', 'creature', 'creature_blank', 'creature_noblush', 'creature_blank_noblush', 'face_smile', 'face_happy',
   'tab_home', 'tab_murmur', 'tab_diary', 'tab_wall', 'mail', 'icon_settings', 'icon_camera', 'status_pill', 'wall_room'];
 const MIN_MS = 1200, MAX_MS = 9000;
 
@@ -52,12 +52,20 @@ export default function Loading({ ready, onDone }) {
   }, [target, ready]);
 
   // once everything is in (and it has shown for a moment), wait for a tap to go into the room
+  // the bar and its text fade away first, then the button comes in
+  const [barGone, setBarGone] = useState(false);
   const [canEnter, setCanEnter] = useState(false);
   useEffect(() => {
-    if (canEnter || shown < 0.999 || !ready) return undefined;
-    const a = setTimeout(() => setCanEnter(true), Math.max(0, MIN_MS - (performance.now() - t0.current)) + 150);
+    if (barGone || shown < 0.999 || !ready) return undefined;
+    const wait = Math.max(0, MIN_MS - (performance.now() - t0.current)) + 150;
+    const a = setTimeout(() => setBarGone(true), wait);
     return () => clearTimeout(a);
-  }, [shown, ready, canEnter]);
+  }, [shown, ready, barGone]);
+  useEffect(() => {
+    if (!barGone) return undefined;
+    const b = setTimeout(() => setCanEnter(true), 450);
+    return () => clearTimeout(b);
+  }, [barGone]);
   const enter = () => {
     if (!canEnter || leaving) return;
     unlockAudio(); play('click');
@@ -68,9 +76,12 @@ export default function Loading({ ready, onDone }) {
   return (
     // a touch anywhere starts the music (phones only allow sound after a touch)
     <div className={`loading ${leaving ? 'out' : ''} ${canEnter ? 'ready' : ''}`} onPointerDown={unlockAudio} onClick={enter}>
-      <div className="loading-art" style={{ backgroundImage: `url(${art('loading')})` }}>
-        <div className="loading-bar" role="progressbar" aria-label="載入中" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(shown * 100)}>
-          <div style={{ width: `${shown * 100}%` }} />
+      <div className="loading-art" style={{ backgroundImage: `url(${art('loading_clean')})` }}>
+        <div className={`loading-progress ${barGone ? 'gone' : ''}`}>
+          <div className="loading-text">Loading...</div>
+          <div className="loading-bar" role="progressbar" aria-label="載入中" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(shown * 100)}>
+            <div style={{ width: `${shown * 100}%` }} />
+          </div>
         </div>
         {canEnter && <button className="loading-enter" onClick={e => { e.stopPropagation(); enter(); }}>點一下，進入房間</button>}
       </div>
