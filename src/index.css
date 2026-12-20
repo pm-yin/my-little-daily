@@ -301,3 +301,16 @@ img, button, .icon-btn, .tabbar, .jelly, .creature3d {
 .flower-kinds button { flex: none; display: flex; flex-direction: column; align-items: center; gap: 0.02rem; width: 1.15rem; padding: 0.06rem 0; border-radius: 0.22rem; font-size: 0.24rem; font-weight: 700; color: var(--brown-2); }
 .flower-kinds img { width: 0.8rem; height: 0.85rem; object-fit: contain; filter: drop-shadow(0 0.02rem 0.04rem rgba(90,58,46,.25)); }
 .flower-kinds button.on { background: #fff; box-shadow: var(--shadow), 0 0 0 0.04rem #e8b48f; color: var(--brown); }
+
+/* ---- "new version" popup */
+.update-veil { position: absolute; inset: 0; z-index: 150; background: rgba(60, 40, 30, .38); display: grid; place-items: center; padding: 0.6rem; animation: fade-in .25s ease; }
+@keyframes fade-in { from { opacity: 0; } }
+.update-card { position: relative; width: 100%; max-width: 8.8rem; background: var(--paper); border-radius: 0.45rem; padding: 0.6rem 0.55rem 0.45rem; box-shadow: 0 0.2rem 0.6rem rgba(60,40,30,.25); text-align: center; animation: pop-in .3s cubic-bezier(.2,1.4,.4,1); }
+@keyframes pop-in { from { transform: scale(.85); opacity: 0; } }
+.update-card h2 { margin: 0.05rem 0 0.15rem; font-size: 0.52rem; }
+.update-card p { margin: 0 0 0.2rem; font-size: 0.34rem; line-height: 1.6; color: var(--brown-2); }
+.update-card p b { color: var(--brown); }
+.update-spark { position: absolute; top: -0.3rem; left: 50%; transform: translateX(-50%); width: 0.7rem; }
+.update-steps { text-align: left; margin: 0 0 0.3rem; padding: 0.2rem 0.3rem 0.2rem 0.75rem; background: var(--cream-2); border-radius: 0.25rem; font-size: 0.3rem; line-height: 1.7; color: var(--brown); }
+.update-actions { display: flex; gap: 0.2rem; }
+.update-actions .btn { flex: 1; }

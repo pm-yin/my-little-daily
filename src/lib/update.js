@@ -4,6 +4,10 @@
 // every cache and compare its script name with ours; if a new build is out, load it.
 // The native apps carry their own files and skip this.
 //
+// A new build is not loaded behind the player's back: the app is told (onUpdate) and asks them in a
+// popup once they are in the room; they pick 現在更新 (applyUpdate) or 等一下 (snoozeUpdate).
+// Once they have said yes, later retries reload by themselves.
+//
 // GitHub Pages' CDN ignores the query string, so right after a deploy some servers still hand out
 // the old index.html for up to ~10 minutes. A reload can land on one of those, so instead of one
 // try per build, try again at most every 90 seconds until the new build is running.
@@ -27,6 +31,14 @@ function reloadTo(latest) {
   location.replace(`${import.meta.env.BASE_URL}?v=${idOf(latest)}-${Date.now().toString(36)}`);
 }
 
+let pending = null, snoozedUntil = 0;
+const listeners = new Set();
+const tell = () => { for (const f of listeners) f(pending && Date.now() >= snoozedUntil ? pending : null); };
+// cb(latestScript | null) whenever an update becomes available (and isn't snoozed); returns unsubscribe
+export function onUpdate(cb) { listeners.add(cb); cb(pending && Date.now() >= snoozedUntil ? pending : null); return () => listeners.delete(cb); }
+export function applyUpdate() { if (pending) reloadTo(pending); else location.reload(); }
+export function snoozeUpdate(ms = 30 * 60 * 1000) { snoozedUntil = Date.now() + ms; tell(); setTimeout(tell, ms + 500); }
+
 async function check() {
   const mine = current();
   if (!mine || document.hidden) return;
@@ -35,10 +47,17 @@ async function check() {
     if (!latest || latest === mine) return;
     let tried = null;
     try { tried = JSON.parse(localStorage.getItem(KEY)); } catch { /* old format */ }
-    if (tried && tried.to === latest && Date.now() - tried.at < RETRY_MS) return;   // just tried: no loop
-    reloadTo(latest);
+    if (tried && tried.to === latest) {
+      // they already said yes to this build; the server just handed out the old page: try again quietly
+      if (Date.now() - tried.at < RETRY_MS) return;
+      if (Date.now() - tried.at < 30 * 60 * 1000) { reloadTo(latest); return; }
+    }
+    if (pending !== latest) { pending = latest; tell(); }
   } catch { /* offline: keep what we have */ }
 }
+
+// for trying the popup out during development: __fakeUpdate() in the console
+if (import.meta.env.DEV) window.__fakeUpdate = () => { pending = '/assets/index-NEWBUILD.js'; snoozedUntil = 0; tell(); };
 
 // "check for updates" in Settings: returns 'latest' | 'updating' | 'offline'
 export async function checkNow() {

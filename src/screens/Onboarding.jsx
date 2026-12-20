@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useApp } from '../lib/store';
 import { BODY_COLORS, BELLY_COLORS, BLUSH_COLORS } from '../lib/game';
 import JellyCreature from '../components/Jelly';
+// the same 3D creature as in the room, so the colours you pick look the way it will
+const Creature3D = lazy(() => import('../components/Creature3D'));
 import { art } from '../lib/art';
 import { play, unlockAudio } from '../lib/sound';
 
@@ -34,6 +36,7 @@ export default function Onboarding() {
   const [step, setStep] = useState(0);
   const [pet, setPet] = useState({ name: '', body: 0, belly: 0, blush: 0 });
   const [shake, setShake] = useState(false);
+  const [no3d, setNo3d] = useState(false);
 
   const confirmName = () => {
     unlockAudio();
@@ -57,7 +60,11 @@ export default function Onboarding() {
         </div>
       </div>
       <div style={{ position: 'relative', flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <JellyCreature pet={pet} width={step === 0 ? 6 : 4.8} />
+        {no3d
+          ? <JellyCreature pet={pet} width={step === 0 ? 6 : 4.8} />
+          : <Suspense fallback={<div style={{ width: `${step === 0 ? 6 : 4.8}rem`, height: `${(step === 0 ? 6 : 4.8) * 1.12}rem` }} />}>
+              <Creature3D pet={pet} width={step === 0 ? 6 : 4.8} onFail={() => setNo3d(true)} />
+            </Suspense>}
       </div>
       <div style={{ position: 'relative', padding: '0 0.95rem calc(var(--safe-bottom) + 0.7rem)' }}>
         {step === 0 ? (

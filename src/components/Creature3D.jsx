@@ -66,13 +66,27 @@ function loadModel() {
 }
 
 // soft round blush spot
+// the belly ball as a cloud of light, not a solid ball: it shines where you look straight into it and
+// fades to nothing towards its rim, so it has no edge
+function softLight(mat) {
+  mat.onBeforeCompile = sh => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `#include <opaque_fragment>
+      float facing = clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);
+      float cloud = pow(facing, 2.6);
+      gl_FragColor.rgb *= cloud;
+      gl_FragColor.a *= cloud;`);
+  };
+  mat.customProgramCacheKey = () => 'softLight';
+  return mat;
+}
+
 // soft round light: white hot middle fading out (tinted by the material colour, added onto the scene)
 function glowTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 128;
   const g = c.getContext('2d');
   const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.18, 'rgba(255,255,255,0.85)');
-  gr.addColorStop(0.45, 'rgba(255,255,255,0.32)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  // a gaussian-like falloff: no ring, no disc, just light thinning out
+  for (let i = 0; i <= 10; i++) { const r = i / 10; gr.addColorStop(r, `rgba(255,255,255,${Math.exp(-r * r * 5.5).toFixed(3)})`); }
   g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
   return new THREE.CanvasTexture(c);
 }
@@ -158,7 +172,7 @@ export default function Creature3D({ onMoveBy, pet, mood: moodStat = 70, width =
       root.traverse(o => { if (o.isMesh) { meshes[o.name.replace(/\.?\d{3}$/, '')] = o; o.frustumCulled = false; } });
       const mats = {
         outer: new THREE.MeshPhysicalMaterial({ transparent: true, opacity: 0.8, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.2, sheen: 0.6, sheenColor: new THREE.Color('#fff0e4'), depthWrite: false }),
-        inner: new THREE.MeshStandardMaterial({ roughness: 0.6, emissiveIntensity: 1 }),
+        inner: softLight(new THREE.MeshStandardMaterial({ roughness: 0.6, emissiveIntensity: 1, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })),
         limbs: new THREE.MeshPhysicalMaterial({ transparent: true, opacity: 0.88, roughness: 0.3, clearcoat: 0.8 }),
         face: new THREE.MeshBasicMaterial({ toneMapped: false, depthTest: false, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }),
         blush: new THREE.MeshBasicMaterial({ toneMapped: false, depthTest: false, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }),
@@ -491,8 +505,8 @@ export default function Creature3D({ onMoveBy, pet, mood: moodStat = 70, width =
             halo.position.copy(glowAt); core.position.copy(glowAt);
             halo.material.color.copy(gTint); core.material.color.copy(gTint).lerp(WHITE, 0.35);
             halo.material.opacity = Math.min(1, 0.55 * lv);
-            core.material.opacity = Math.min(1, 0.75 * lv);
-            const hs = glowSize * (0.62 + 0.1 * breathe + 0.18 * Math.max(0, g)), cs = glowSize * (0.26 + 0.04 * breathe + 0.08 * Math.max(0, g));
+            core.material.opacity = Math.min(1, 0.6 * lv);
+            const hs = glowSize * (0.62 + 0.1 * breathe + 0.18 * Math.max(0, g)), cs = glowSize * (0.4 + 0.05 * breathe + 0.1 * Math.max(0, g));
             halo.scale.set(hs, hs, 1); core.scale.set(cs, cs, 1);
           }
         }

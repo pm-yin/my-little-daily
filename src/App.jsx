@@ -1,3 +1,4 @@
+import UpdatePrompt from './components/UpdatePrompt';
 import { useEffect, useState } from 'react';
 import { AppProvider, useApp } from './lib/store';
 import { todayTasks } from './lib/game';
@@ -38,6 +39,7 @@ function Shell() {
       {flows.map((f, i) => { const F = FLOWS[f.name]; return <F key={i + f.name} params={f.params} />; })}
       {Top && <Top {...sheet.params} />}
       {toast && <div className="toast">{toast}</div>}
+      {!loading && <UpdatePrompt name={save.pet.name} />}
       <TouchFx />
       {cover}
     </div>
