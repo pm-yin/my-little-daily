@@ -1,13 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../lib/store';
 import { STAT_KEYS, HUNGRY_BELOW, ENERGY_LOW, headerDate, todayTasks, newDay, addAffection, levelProgress } from '../lib/game';
 import { Sheet } from '../components/ui';
 import JellyCreature from '../components/Jelly';
 import Wander from '../components/Wander';
+const Creature3D = lazy(() => import('../components/Creature3D'));
 import { enableShake, onShake } from '../lib/shake';
 import { art } from '../lib/art';
 import { unlockedAtLevel, DECOS, THEMES } from '../lib/decor';
 import { play } from '../lib/sound';
+import { tap } from '../lib/platform';
 
 const IDLE_LINES = ['今天也慢慢來就好', '我在這裡陪你喔', '摸摸我～', '要不要一起發呆？', '今天的天氣好舒服'];
 
@@ -34,6 +36,8 @@ export default function Home() {
   const face = save.stats.fullness < HUNGRY_BELOW ? 'sad' : night ? 'sleep' : save.stats.energy < ENERGY_LOW ? 'yawn' : null;
   // shake the phone: it sloshes about; keep going and it gets dizzy
   const jelly = useRef(null);
+  const [no3d, setNo3d] = useState(false);
+  const use3d = save.settings.creature3d !== false && !no3d;
   const shakes = useRef([]);
   const shakeOn = save.settings.shake !== false;
   useEffect(() => {
@@ -43,7 +47,7 @@ export default function Home() {
       const t = performance.now();
       shakes.current = [...shakes.current.filter(x => t - x < 6000), t];
       api.jolt(strength);
-      if (navigator.vibrate) navigator.vibrate(30);
+      tap();
       if (shakes.current.length >= 3) {
         shakes.current = [];
         api.perform('stagger', 'dizzy', null, 1.2); play('discard');
@@ -100,7 +104,11 @@ export default function Home() {
         {/* it floats around the room by itself; asleep or hungry it stays in the middle */}
         <div style={{ position: 'absolute', inset: '0 0 1.6rem 0' }}>
           <Wander active={!face}>
-            <JellyCreature apiRef={jelly} pet={save.pet} width={7.4} face={face} say={say} onTap={onTap} onPet={onPet} onAnnoyed={onAnnoyed} onDizzy={() => speak('頭好暈……')} />
+            {use3d
+              ? <Suspense fallback={<div style={{ width: '7.4rem', height: '8.3rem' }} />}>
+                  <Creature3D apiRef={jelly} pet={save.pet} width={7.4} face={face} say={say} onTap={onTap} onPet={onPet} onAnnoyed={onAnnoyed} onDizzy={() => speak('頭好暈……')} onFail={() => setNo3d(true)} />
+                </Suspense>
+              : <JellyCreature apiRef={jelly} pet={save.pet} width={7.4} face={face} say={say} onTap={onTap} onPet={onPet} onAnnoyed={onAnnoyed} onDizzy={() => speak('頭好暈……')} />}
           </Wander>
         </div>
       </div>

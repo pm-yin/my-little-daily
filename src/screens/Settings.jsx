@@ -59,6 +59,7 @@ export default function SettingsFlow() {
           <Row label="音效"><input type="range" min="0" max="1" step="0.05" value={save.settings.sfx} onChange={e => set('sfx', +e.target.value)} style={{ width: '3.4rem', accentColor: '#a36b3f' }} aria-label="音效音量" /></Row>
         </Section>
         <Section title="每日提醒">
+          <Row label="3D 小生物" hint="關掉會改用平面的小生物，比較省電"><Toggle label="3D 小生物" on={save.settings.creature3d !== false} onChange={v => set('creature3d', v)} /></Row>
           <Row label="搖手機跟牠玩" hint="搖一搖手機，小生物會跟著晃"><Toggle label="搖手機互動" on={save.settings.shake !== false} onChange={async v => { set('shake', v); if (v && !(await enableShake())) showToast('需要允許「動作與方向」才能偵測搖晃'); }} /></Row>
           <Row label="提醒我寫碎碎念"><Toggle label="每日提醒" on={save.settings.reminder} onChange={v => reminder(v)} /></Row>
           {save.settings.reminder && <Row label="提醒時間"><input type="time" value={save.settings.reminderTime} onChange={e => reminder(true, e.target.value)} style={{ border: 0, background: 'transparent', fontSize: '0.38rem' }} /></Row>}

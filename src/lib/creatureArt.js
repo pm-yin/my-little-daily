@@ -194,3 +194,28 @@ export function creatureAlpha() {
   }
   return alphaJob;
 }
+
+// Just the face (no body), cropped around the eyes and mouth, for the 3D creature's face plane.
+// FACE_BOX = [x, y, w, h] of the 690 x 713 sprite.
+export const FACE_BOX = [172, 196, 345, 190];
+const facesBaked = new Map();
+export function bakeFace(face = 'smile') {
+  const name = face || 'smile';
+  if (facesBaked.has(name)) return facesBaked.get(name);
+  const job = (async () => {
+    const full = canvas(), g = full.getContext('2d');
+    if (FACES[name]) {
+      const img = await loadImage(art(`face_${name}`));
+      const [l, t, w] = FACES[name];
+      const fw = w / 100 * CREATURE_W;
+      g.drawImage(img, l / 100 * CREATURE_W, t / 100 * CREATURE_H, fw, fw * img.height / img.width);
+    } else drawFace(g, name);
+    const [x, y, w, h] = FACE_BOX;
+    const c = document.createElement('canvas'); c.width = w * 1.5; c.height = h * 1.5;
+    c.getContext('2d').drawImage(full, x, y, w, h, 0, 0, c.width, c.height);
+    return c;
+  })();
+  facesBaked.set(name, job);
+  job.catch(() => facesBaked.delete(name));
+  return job;
+}
