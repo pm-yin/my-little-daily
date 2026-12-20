@@ -132,8 +132,8 @@ export default function Creature3D({ pet, width = 6, face = null, say, onTap, on
         outer: new THREE.MeshPhysicalMaterial({ transparent: true, opacity: 0.8, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.2, sheen: 0.6, sheenColor: new THREE.Color('#fff0e4'), depthWrite: false }),
         inner: new THREE.MeshStandardMaterial({ roughness: 0.6, emissiveIntensity: 1 }),
         limbs: new THREE.MeshPhysicalMaterial({ transparent: true, opacity: 0.88, roughness: 0.3, clearcoat: 0.8 }),
-        face: new THREE.MeshBasicMaterial({ toneMapped: false, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }),
-        blush: new THREE.MeshBasicMaterial({ toneMapped: false, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }),
+        face: new THREE.MeshBasicMaterial({ toneMapped: false, depthTest: false, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }),
+        blush: new THREE.MeshBasicMaterial({ toneMapped: false, depthTest: false, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }),
       };
       if (meshes.Body_Outer) { meshes.Body_Outer.material = mats.outer; meshes.Body_Outer.renderOrder = 2; }
       if (meshes.Body_Inner) { meshes.Body_Inner.material = mats.inner; meshes.Body_Inner.renderOrder = 1; }
@@ -239,6 +239,17 @@ export default function Creature3D({ pet, width = 6, face = null, say, onTap, on
       // arm and leg meshes hang off their bones: a touch on one grabs that bone
       const limbHits = ['Arm_L', 'Arm_R', 'Leg_L', 'Leg_R'].map(k => meshes[k]).filter(Boolean);
       const zAxis = new THREE.Vector3(0, 0, 1), swing = new THREE.Quaternion();
+      const faceMesh = meshes.FacePlane || null, faceParts = ['FacePlane', 'Blush_L', 'Blush_R'].map(k => meshes[k]).filter(Boolean);
+      const fP = new THREE.Vector3(), fN = new THREE.Vector3(), fC = new THREE.Vector3(), fM = new THREE.Matrix3();
+      const faceNormal = new THREE.Vector3();
+      if (faceMesh) {
+        // which way the face plane looks: from its normal, flipped if it points into the body
+        faceNormal.fromBufferAttribute(faceMesh.geometry.attributes.normal, 0);
+        root.updateMatrixWorld(true);
+        const wn = faceNormal.clone().applyMatrix3(fM.getNormalMatrix(faceMesh.matrixWorld));
+        const out = faceMesh.getWorldPosition(new THREE.Vector3()).sub(new THREE.Box3().setFromObject(meshes.Body_Outer || faceMesh).getCenter(new THREE.Vector3()));
+        if (wn.dot(out) < 0) faceNormal.negate();
+      }
       const stopOneShot = () => { if (oneShot) { oneShot.fadeOut(0.15); oneShot = null; } };
       three.current = { isMoving, renderer, scene, camera, root, pivot, mats, mixer, actions, playOnce, stopOneShot, jelly, limbs, limbHits, body: meshes.Body_Outer, scale, size, faceKey: null, pull: null, grab: null };
       setReady(true);
@@ -347,6 +358,13 @@ export default function Creature3D({ pet, width = 6, face = null, say, onTap, on
           T.nextIdle = t + rand(5, 10);
           if (st.asleep) { /* stay put */ } else if (st.face === 'sad') playOnce(pick(['tired', 'sway']));
           else playOnce(pick(['wave', 'happy', 'bounce', 'dance', 'flap', 'peek', 'stretch', 'kick', 'waveHi', 'spin', 'sway', 'wiggle', 'nod']));
+        }
+        // face and blush are drawn over the body (so its curve never cuts into them); hide them from behind
+        if (faceMesh) {
+          faceMesh.getWorldPosition(fP);
+          fN.copy(faceNormal).applyMatrix3(fM.getNormalMatrix(faceMesh.matrixWorld)).normalize();
+          const seen = fN.dot(fC.copy(camera.position).sub(fP)) > 0;
+          for (const m of faceParts) m.visible = seen;
         }
         renderer.render(scene, camera);
       };
