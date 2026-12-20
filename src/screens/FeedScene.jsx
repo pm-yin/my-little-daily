@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import JellyCreature from '../components/Jelly';
+const Creature3D = lazy(() => import('../components/Creature3D'));
 import { bakeCreature } from '../lib/creatureArt';
 import { art } from '../lib/art';
 import { play } from '../lib/sound';
@@ -69,7 +70,9 @@ async function makeCardboard(src) {
 }
 
 // bites: how many bites it takes; full: it is already full (one nibble, then it stops)
-export default function FeedScene({ pet, food, bites: BITES = 3, full = false, onFinished }) {
+export default function FeedScene({ pet, food, bites: BITES = 3, full = false, onFinished, use3d: want3d = true, mood }) {
+  const [no3d, setNo3d] = useState(false);
+  const use3d = want3d && !no3d;
   const scene = useRef(null);
   const cv = useRef(null);
   const video = useRef(null);
@@ -261,7 +264,11 @@ export default function FeedScene({ pet, food, bites: BITES = 3, full = false, o
         ? <video ref={video} autoPlay playsInline muted className="feed-bg" />
         : <div className="feed-bg" style={{ backgroundImage: `url(${art('bg_living')})` }} />}
       <div className="feed-creature">
-        <JellyCreature pet={pet} width={5.4} face={near ? (full ? 'nervous' : 'aah') : null} say={say} apiRef={api} idle={false} />
+        {use3d
+          ? <Suspense fallback={<div style={{ width: '5.4rem', height: '6.05rem' }} />}>
+              <Creature3D pet={pet} mood={mood} width={5.4} face={near ? (full ? 'nervous' : 'aah') : null} say={say} apiRef={api} idle={false} onFail={() => setNo3d(true)} />
+            </Suspense>
+          : <JellyCreature pet={pet} width={5.4} face={near ? (full ? 'nervous' : 'aah') : null} say={say} apiRef={api} idle={false} />}
       </div>
       <canvas ref={cv} aria-label="你畫的食物，拖到小生物嘴邊" role="img"
         className={`feed-food ${moving ? 'moving' : ''} ${ready && !(done && !full) ? '' : 'hidden'} ${done && full ? 'left-over' : ''}`}

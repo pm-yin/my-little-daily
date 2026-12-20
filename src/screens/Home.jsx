@@ -3,6 +3,7 @@ import { useApp } from '../lib/store';
 import { STAT_KEYS, HUNGRY_BELOW, ENERGY_LOW, headerDate, todayTasks, newDay, addAffection, levelProgress } from '../lib/game';
 import { Sheet } from '../components/ui';
 import { TaskIcon } from '../components/Icons';
+import { HOME_BGS, getPhoto, savePhoto } from '../lib/background';
 import JellyCreature from '../components/Jelly';
 import Wander from '../components/Wander';
 const Creature3D = lazy(() => import('../components/Creature3D'));
@@ -78,7 +79,7 @@ export default function Home() {
 
   return (
     <section className="screen with-tabs">
-      <div className="bg-cover" style={{ backgroundImage: `url(${art('bg_bedroom')})`, backgroundPosition: 'center 30%' }} />
+      <HomeBackground mode={save.settings.homeBg || 'bedroom'} />
       <header style={{ position: 'relative', padding: 'calc(var(--safe-top) + 0.75rem) 0.55rem 0', display: 'flex', justifyContent: 'space-between' }}>
         <div>
           <div style={{ fontSize: '0.38rem', letterSpacing: '0.08em', fontWeight: 600 }}>{headerDate()}</div>
@@ -91,9 +92,17 @@ export default function Home() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.22rem' }}>
           <button className="icon-btn" aria-label="設定" onClick={() => { play('switch'); open('settings'); }}><img src={art('icon_settings')} alt="" /></button>
           <button className="icon-btn" aria-label="和小生物拍照" onClick={() => { play('switch'); open('photo'); }}><img src={art('icon_camera')} alt="" /></button>
+          <button className="icon-btn" aria-label="換背景" onClick={() => { play('switch'); openSheet('background'); }}>
+            {/* a little framed landscape, brown line only */}
+            <svg viewBox="0 0 24 24" width="58%" height="58%" aria-hidden="true" fill="none" stroke="#986030" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="3" y="4.5" width="18" height="15" rx="3" />
+              <path d="m3.5 16.5 5-5 4 4 2.5-2.5 5.5 5.5" />
+              <circle cx="15.8" cy="9" r="1.6" />
+            </svg>
+          </button>
           <button className="icon-btn" aria-label="做點心餵牠" onClick={() => { play('switch'); open('feed'); }}>
             {/* a bitten cookie, brown line only, like the other icons */}
-            <svg viewBox="0 0 24 24" width="58%" height="58%" aria-hidden="true" fill="none" stroke="#5a3a2e" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+            <svg viewBox="0 0 24 24" width="58%" height="58%" aria-hidden="true" fill="none" stroke="#986030" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
               <path d="M12 3a9 9 0 1 0 9 9.6 2.6 2.6 0 0 1-3.2-2.8 2.6 2.6 0 0 1-2.9-3.1A2.6 2.6 0 0 1 12 3Z" />
               <path d="M8.3 9.6h.01M11.5 15.6h.01M7.7 14.8h.01M15.6 15.4h.01M12.4 11.4h.01" strokeWidth="2.4" />
             </svg>
@@ -169,6 +178,64 @@ export function LetterSheet() {
           </div>
         ))}
       </div>
+    </Sheet>
+  );
+}
+
+// ---- the home background: a room, the live camera, or the player's own photo
+function HomeBackground({ mode }) {
+  const { update, showToast } = useApp();
+  const video = useRef(null);
+  const photo = mode === 'photo' ? getPhoto() : null;   // read each time: it may just have been replaced
+  useEffect(() => {
+    if (mode !== 'camera') return undefined;
+    let stream, alive = true;
+    navigator.mediaDevices?.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
+      .then(s => { stream = s; if (alive && video.current) video.current.srcObject = s; else s.getTracks().forEach(t => t.stop()); })
+      .catch(() => { if (!alive) return; showToast('沒有相機權限，先換回臥室'); update(s => { s.settings.homeBg = 'bedroom'; return s; }); });
+    return () => { alive = false; stream?.getTracks().forEach(t => t.stop()); };
+  }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (mode === 'camera') return <video ref={video} className="bg-cover" autoPlay playsInline muted style={{ width: '100%', height: '100%', objectFit: 'cover', background: '#3a3029' }} />;
+  const room = HOME_BGS.find(b => b.id === mode && b.art) || HOME_BGS[0];
+  const url = mode === 'photo' && photo ? photo : art(room.art);
+  return <div className="bg-cover" style={{ backgroundImage: `url(${url})`, backgroundPosition: mode === 'photo' ? 'center' : room.pos }} />;
+}
+
+export function BackgroundSheet() {
+  const { save, update, closeSheet, showToast } = useApp();
+  const file = useRef(null);
+  const now = save.settings.homeBg || 'bedroom';
+  const [photo, setPhoto] = useState(getPhoto);
+  const choose = id => {
+    play('click');
+    if (id === 'photo' && !photo) { file.current?.click(); return; }
+    update(s => { s.settings.homeBg = id; return s; });
+    closeSheet();
+  };
+  const picked = async e => {
+    const f = e.target.files?.[0]; e.target.value = '';
+    if (!f) return;
+    try {
+      setPhoto(await savePhoto(f));
+      update(s => { s.settings.homeBg = 'photo'; return s; });
+      play('save'); closeSheet();
+    } catch { showToast('這張照片放不進來，換一張試試'); }
+  };
+  return (
+    <Sheet title="換個背景">
+      <div className="bg-choices">
+        {HOME_BGS.map(b => (
+          <button key={b.id} className={`bg-choice ${now === b.id ? 'on' : ''}`} onClick={() => choose(b.id)} aria-pressed={now === b.id}>
+            <div className="bg-thumb" style={b.art ? { backgroundImage: `url(${art(b.art)})`, backgroundPosition: b.pos } : b.id === 'photo' && photo ? { backgroundImage: `url(${photo})` } : undefined}>
+              {b.id === 'camera' && <svg viewBox="0 0 24 24" width="40%" fill="none" stroke="#8a6450" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8h3l1.5-2h7L17 8h3v11H4Z" /><circle cx="12" cy="13" r="3.4" /></svg>}
+              {b.id === 'photo' && !photo && <svg viewBox="0 0 24 24" width="40%" fill="none" stroke="#8a6450" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="M12 6v12M6 12h12" /></svg>}
+            </div>
+            <span>{b.name}</span>
+          </button>
+        ))}
+      </div>
+      {photo && <button className="btn btn-ghost btn-sm" style={{ alignSelf: 'center', marginTop: '0.2rem' }} onClick={() => { play('click'); file.current?.click(); }}>換一張照片</button>}
+      <input ref={file} type="file" accept="image/*" hidden onChange={picked} />
     </Sheet>
   );
 }

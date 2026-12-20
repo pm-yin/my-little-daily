@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { BODY_COLORS, BELLY_COLORS, BLUSH_COLORS } from '../lib/game';
-import { bakeFace } from '../lib/creatureArt';
+import { bakeFace, FACE_BOX } from '../lib/creatureArt';
 import { art } from '../lib/art';
 import { play } from '../lib/sound';
 import { tap as haptic } from '../lib/platform';
@@ -36,6 +36,7 @@ const MOVES = {
   spin: { dur: 1.0, f: p => ({ ry: TAU * ease(p), y: 0.08 * bell(p), aL: 0.7 * bell(p), aR: 0.7 * bell(p) }) },
   jump: { dur: 0.9, land: 1, f: p => ({ y: 0.32 * bell(p), sy: p < 0.12 ? 1 - p * 1.5 : 1 + 0.08 * bell(p), sx: p < 0.12 ? 1 + p : 1, aL: 1.3 * bell(p), aR: 1.3 * bell(p), lL: 0.3 * bell(p), lR: 0.3 * bell(p) }) },
   flip: { dur: 1.1, land: 1, f: p => ({ y: 0.38 * bell(p), rz: -TAU * ease(p), aL: 0.9 * bell(p), aR: 0.9 * bell(p) }) },
+  glance: { dur: 1.4, f: p => ({ ry: 0.3 * bell(p), rz: 0.05 * bell(p) }) },
   nod: { dur: 0.9, f: p => ({ rx: 0.28 * Math.sin(p * 4 * Math.PI) * (1 - p) }) },
   no: { dur: 1.0, f: p => ({ ry: 0.5 * Math.sin(p * 6 * Math.PI) * (1 - p) }) },
   wiggle: { dur: 1.0, f: p => ({ rz: 0.22 * Math.sin(p * 8 * Math.PI) * (1 - p), sx: 1 + 0.05 * Math.sin(p * 16 * Math.PI) * (1 - p), aL: 0.4 * bell(p), aR: 0.4 * bell(p) }) },
@@ -73,7 +74,10 @@ function blushTexture(color) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; return t;
 }
 
-export default function Creature3D({ pet, mood: moodStat = 70, width = 6, face = null, say, onTap, onPet, onAnnoyed, onDizzy, apiRef, idle = true, className = '', style, onFail }) {
+// Extra props for the feed and photo screens:
+//   interactive = false: touches go to the screen behind (the photo screen moves it with a finger)
+//   still: no floating or swaying (for photos);  yaw: turn it (radians);  pose: a held pose, see POSES3D
+export default function Creature3D({ pet, mood: moodStat = 70, width = 6, face = null, say, onTap, onPet, onAnnoyed, onDizzy, apiRef, idle = true, interactive = true, still = false, yaw = 0, pose = null, className = '', style, onFail }) {
   const host = useRef(null);
   const three = useRef(null);
   const stage = useRef(null);
@@ -83,7 +87,7 @@ export default function Creature3D({ pet, mood: moodStat = 70, width = 6, face =
   const [mood, setMood] = useState(null);
   const shownFace = mood || face;
   const state = useRef({});
-  useEffect(() => { state.current = { face, mood, idle, asleep: face === 'sleep', moodStat }; });
+  useEffect(() => { state.current = { face, mood, idle, asleep: face === 'sleep', moodStat, still, yaw }; });
   const timers = useRef([]);
   const clearTimers = () => { timers.current.forEach(clearTimeout); timers.current = []; };
   const h = width * 1.12;
@@ -177,6 +181,20 @@ export default function Creature3D({ pet, mood: moodStat = 70, width = 6, face =
       const actions = {};
       Object.entries(ANIM).forEach(([k, n]) => { if (clips[n]) actions[k] = mixer.clipAction(clips[n]); });
       const idleAct = actions.idle; if (idleAct) idleAct.play();
+      // a pose held still (photo screen): a code-made action frozen at one moment, or a clip paused
+      let held = null, heldAct = null;
+      const setPose = P => {
+        if (heldAct) { heldAct.stop(); heldAct = null; }
+        held = null;
+        if (!P) return;
+        if (P.move && MOVES[P.move]) held = P;
+        else if (P.clip && actions[P.clip]) {
+          const a = actions[P.clip];
+          a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.setEffectiveWeight(1); a.play();
+          a.paused = true; a.time = a.getClip().duration * P.at;
+          heldAct = a;
+        }
+      };
       const isMoving = () => !!move;
       let oneShot = null;
       let move = null;
@@ -242,10 +260,28 @@ export default function Creature3D({ pet, mood: moodStat = 70, width = 6, face =
 
       // arm and leg meshes hang off their bones: a touch on one grabs that bone
       const limbHits = ['Arm_L', 'Arm_R', 'Leg_L', 'Leg_R'].map(k => meshes[k]).filter(Boolean);
-      const zAxis = new THREE.Vector3(0, 0, 1), swing = new THREE.Quaternion();
+      const swing = new THREE.Quaternion(), IDQ = new THREE.Quaternion();
       const gTint = new THREE.Color(), WARM = new THREE.Color('#ffc46b'), COOL = new THREE.Color('#8fa8d8'), ROSY = new THREE.Color('#ff9fb4');
       const faceMesh = meshes.FacePlane || null, faceParts = ['FacePlane', 'Blush_L', 'Blush_R'].map(k => meshes[k]).filter(Boolean);
       const fP = new THREE.Vector3(), fN = new THREE.Vector3(), fC = new THREE.Vector3(), fM = new THREE.Matrix3();
+      // which face-plane vertex sits on the mouth: the drawn mouth is at (344, 304) of the sprite
+      let mouthIdx = -1;
+      if (faceMesh?.geometry.attributes.uv) {
+        const uv = faceMesh.geometry.attributes.uv, mu = (344 - FACE_BOX[0]) / FACE_BOX[2], mv0 = (304 - FACE_BOX[1]) / FACE_BOX[3];
+        let bd = Infinity;
+        for (let i = 0; i < uv.count; i++) { const d = (uv.getX(i) - mu) ** 2 + (uv.getY(i) - mv0) ** 2; if (d < bd) { bd = d; mouthIdx = i; } }
+      }
+      const mouthAt = () => {
+        if (mouthIdx < 0) return null;
+        const v = new THREE.Vector3().fromBufferAttribute(faceMesh.geometry.attributes.position, mouthIdx).applyMatrix4(faceMesh.matrixWorld).project(camera);
+        return { x: (v.x + 1) / 2, y: (1 - v.y) / 2 };   // 0..1 of the canvas
+      };
+      const snapshot = () => {
+        renderer.render(scene, camera);
+        const c = document.createElement('canvas'); c.width = renderer.domElement.width; c.height = renderer.domElement.height;
+        c.getContext('2d').drawImage(renderer.domElement, 0, 0);
+        return c;
+      };
       const faceNormal = new THREE.Vector3();
       if (faceMesh) {
         // which way the face plane looks: from its normal, flipped if it points into the body
@@ -256,7 +292,7 @@ export default function Creature3D({ pet, mood: moodStat = 70, width = 6, face =
         if (wn.dot(out) < 0) faceNormal.negate();
       }
       const stopOneShot = () => { if (oneShot) { oneShot.fadeOut(0.15); oneShot = null; } };
-      three.current = { isMoving, renderer, scene, camera, root, pivot, mats, mixer, actions, playOnce, stopOneShot, jelly, limbs, limbHits, body: meshes.Body_Outer, scale, size, faceKey: null, pull: null, grab: null };
+      three.current = { spinX: { a: 0, v: 0 }, spinY: { a: 0, v: 0 }, mouthAt, snapshot, setPose, isMoving, renderer, scene, camera, root, pivot, mats, mixer, actions, playOnce, stopOneShot, jelly, limbs, limbHits, body: meshes.Body_Outer, scale, size, faceKey: null, pull: null, grab: null };
       setReady(true);
 
       const frame = () => {
@@ -267,7 +303,7 @@ export default function Creature3D({ pet, mood: moodStat = 70, width = 6, face =
         for (const r of roots) r.L.b.position.sub(r.d);
         for (const L of limbs) if (L.off) { L.b.quaternion.copy(L.base); L.off = false; }
         mixer.update(dt);
-        if (!oneShot) for (const L of limbs) {
+        if (!oneShot && !heldAct) for (const L of limbs) {
           if (T.grab?.L === L) continue;
           const ang = L.arm ? 0.12 * Math.sin(t * 2.2 + (L.b.name.endsWith('L') ? 0 : Math.PI)) : 0;
           flap.setFromAxisAngle(axis, ang);
@@ -300,9 +336,20 @@ export default function Creature3D({ pet, mood: moodStat = 70, width = 6, face =
           const p = (t - move.t0) / move.m.dur;
           if (p >= 1) { if (move.m.land) for (const j of jelly) j.vel.add(new THREE.Vector3(rand(-0.4, 0.4), -1, rand(-0.3, 0.3)).multiplyScalar(0.8 * move.m.land * scale)); move = null; }
           else mv = { ...NONE, ...move.m.f(p) };
-        }
+        } else if (held) mv = { ...NONE, ...MOVES[held.move].f(held.p) };
         mover.position.set(mv.x * scale, mv.y * scale, 0);
-        mover.rotation.set(mv.rx, mv.ry, mv.rz);
+        // a flick sets it spinning (y: left/right flick, x: up/down flick): free spin with friction,
+        // then a spring brings it back to facing you (to the nearest whole turn)
+        for (const S of [T.spinY, T.spinX]) {
+          if (!S.v && !S.a) continue;
+          if (Math.abs(S.v) > 3.2) { S.a += S.v * dt; S.v *= Math.exp(-1.3 * dt); }
+          else {
+            const goal = Math.round(S.a / TAU) * TAU;
+            S.v += ((goal - S.a) * 55 - S.v * 9) * dt; S.a += S.v * dt;
+            if (Math.abs(goal - S.a) < 0.003 && Math.abs(S.v) < 0.05) { S.a = 0; S.v = 0; if (S.onStop) { const f = S.onStop; S.onStop = null; f(); } }
+          }
+        }
+        mover.rotation.set(mv.rx + T.spinX.a, mv.ry + T.spinY.a, mv.rz);
         mover.scale.set(mv.sx, mv.sy, mv.sx);
         if (mv !== NONE) {
           root.updateMatrixWorld(true);
@@ -311,18 +358,25 @@ export default function Creature3D({ pet, mood: moodStat = 70, width = 6, face =
             const a = L.arm ? (L.side < 0 ? mv.aL : mv.aR) : (L.side < 0 ? mv.lL : mv.lR);
             if (!a) continue;
             L.base.copy(L.b.quaternion); L.off = true;
+            // point the limb (its +Y) a angle up from straight down, out to its side; legs also
+            // swing forward. Arms rest pointing forward onto the belly, so this is a direction, not a turn.
+            const sn = Math.sin(a), cs = Math.cos(a);
+            if (L.arm) gT.set(L.side * sn, -cs, 0.3 * Math.max(0, cs)); else gT.set(L.side * sn * 0.5, -cs, sn * 0.9);
+            gT.normalize().applyQuaternion(mover.getWorldQuaternion(gQ));
             L.b.getWorldQuaternion(gQw);
-            swing.setFromAxisAngle(zAxis, a * L.side);
+            gCur.set(0, 1, 0).applyQuaternion(gQw);
+            swing.setFromUnitVectors(gCur, gT);
+            swing.slerp(IDQ, 1 - Math.min(1, Math.abs(a) / 0.7));   // small amounts ease in from rest
             b2.copy(swing).multiply(gQw);
             L.b.parent.getWorldQuaternion(gQp).invert();
             L.b.quaternion.copy(gQp.multiply(b2));
           }
         }
         // floating + soft sway
-        pivot.position.y = (st.asleep ? 0.015 : 0.03) * Math.sin(t * Math.PI * 2 / (st.asleep ? 4.6 : 3.4)) * scale;
+        pivot.position.y = (st.still ? 0 : 1) * (st.asleep ? 0.015 : 0.03) * Math.sin(t * Math.PI * 2 / (st.asleep ? 4.6 : 3.4)) * scale;
         const tgtY = T.lookX || 0;
-        pivot.rotation.y += ((0.18 * Math.sin(t * 0.45) + tgtY) - pivot.rotation.y) * 0.05;
-        pivot.rotation.z = 0.03 * Math.sin(t * Math.PI * 2 / 5.3);
+        pivot.rotation.y += (((st.still ? 0 : 0.18 * Math.sin(t * 0.45)) + tgtY + (st.yaw || 0)) - pivot.rotation.y) * (st.still ? 0.2 : 0.05);
+        pivot.rotation.z = st.still ? 0 : 0.03 * Math.sin(t * Math.PI * 2 / 5.3);
         // jelly springs, pulled toward the drag
         if (outer) { for (const j of jelly) j.b.position.copy(j.rest); sample(p0); }
         const pull = T.pull, plen = pull ? pull.length() : 0;
@@ -438,17 +492,40 @@ export default function Creature3D({ pet, mood: moodStat = 70, width = 6, face =
     if (line.length) timers.current.push(setTimeout(() => setMood(null), (line.at(-1)[1] + 1 + hold) * 1000));
   };
   const glowUp = (k = 0.5) => { const T = three.current; if (T) T.glow = Math.max(-0.7, Math.min(1.4, (T.glow || 0) + k)); };
+  // particles (hearts, notes, Z) over the creature, same as the 2D one
+  const [pops, setPops] = useState([]);
+  const popId = useRef(0), popTimers = useRef([]);
+  const emit = (kind, u, v, n = 1) => {
+    const made = Array.from({ length: n }, (_, i) => ({ id: ++popId.current, kind, u: u + rand(-0.08, 0.08), v: v + rand(-0.05, 0.05), dx: rand(-0.6, 0.6), delay: i * 0.12 }));
+    setPops(list => [...list, ...made]);
+    const ids = new Set(made.map(m => m.id));
+    popTimers.current.push(setTimeout(() => setPops(list => list.filter(x => !ids.has(x.id))), 2400 + n * 120));
+  };
+  const emitRef = useRef(emit);
+  useEffect(() => { emitRef.current = emit; });
+  useEffect(() => () => popTimers.current.forEach(clearTimeout), []);
+  const poseKey = pose ? JSON.stringify(pose) : '';
+  useEffect(() => { three.current?.setPose(poseKey ? JSON.parse(poseKey) : null); }, [poseKey, ready]);
   const reactRef = useRef(react);
   useEffect(() => { reactRef.current = react; });
   useEffect(() => {
     if (!apiRef) return undefined;
     // map the 2D creature's action names onto the model's animations
-    const MAP = { hop: 'bounce', jump: 'jump', spin: 'spin', wiggle: 'wiggle', shake: 'shiver', stagger: 'dizzy', yawn: 'stretch', look: 'peek', sway: 'sway', chomp: 'receive', yum: 'squish', nod: 'nod', no: 'no', dance: 'dance', cheer: 'cheer', flip: 'flip', flap: 'flap', wave: 'waveHi', kick: 'kick' };
+    const MAP = { hop: 'bounce', jump: 'jump', spin: 'spin', wiggle: 'wiggle', shake: 'shiver', stagger: 'dizzy', yawn: 'stretch', look: 'glance', sway: 'sway', chomp: 'receive', yum: 'squish', nod: 'nod', no: 'no', dance: 'dance', cheer: 'cheer', flip: 'flip', flap: 'flap', wave: 'waveHi', kick: 'kick' };
     apiRef.current = {
-      perform: (name, faces, _particle, hold) => { glowUp(name === 'stagger' ? -0.6 : 0.6); reactRef.current(MAP[name] || 'bounce', faces, hold); },
-      emit: () => {},
+      perform: (name, faces, particle, hold) => {
+        glowUp(name === 'stagger' ? -0.6 : 0.6); reactRef.current(MAP[name] || 'bounce', faces, hold);
+        if (particle) emitRef.current(particle, 0.5, 0.2, particle === 'note' ? 3 : 4);
+      },
+      emit: (...a) => emitRef.current(...a),
+      snapshot: () => three.current?.snapshot() || null,
       jolt: (k = 1) => { const T = three.current; if (!T) return; for (const j of T.jelly) j.vel.add(new THREE.Vector3(rand(-1, 1), rand(-0.6, 0.6), rand(-0.5, 0.5)).multiplyScalar(0.9 * k * T.scale)); },
-      mouth: () => { const r = host.current?.getBoundingClientRect(); return r && { x: r.left + r.width * 0.5, y: r.top + r.height * 0.5, w: r.width * 0.8 }; },
+      mouth: () => {
+        const r = host.current?.getBoundingClientRect(), sr = stage.current?.getBoundingClientRect(), m = three.current?.mouthAt();
+        if (!r) return null;
+        if (!m || !sr) return { x: r.left + r.width * 0.5, y: r.top + r.height * 0.42, w: r.width };
+        return { x: sr.left + sr.width * m.x, y: sr.top + sr.height * m.y, w: r.width };
+      },
     };
     return () => { apiRef.current = null; };
   }, [apiRef]);
@@ -471,20 +548,21 @@ export default function Creature3D({ pet, mood: moodStat = 70, width = 6, face =
         try { host.current.setPointerCapture(e.pointerId); } catch { /* gone */ }
         T0.stopOneShot(); T0.drag = true;
         T0.grab = { L, ndc: ndcOf(e, sr), r: sr };
-        drag.current = { id: e.pointerId, grab: true, t0: performance.now(), x0: e.clientX, y0: e.clientY, w: r.width };
+        drag.current = { id: e.pointerId, grab: true, t0: performance.now(), x0: e.clientX, y0: e.clientY, w: r.width, trail: [{ x: e.clientX, y: e.clientY, t: performance.now() }] };
         clearTimers(); setMood(L.arm ? pick(['shy', 'happy', 'love']) : pick(['surprise', 'laugh'])); play('touch'); haptic(); glowUp(0.5);
         return;
       }
     }
     if (u < 0.12 || u > 0.88 || v < 0.05 || v > 0.95) return;
     try { host.current.setPointerCapture(e.pointerId); } catch { /* gone */ }
-    drag.current = { id: e.pointerId, x0: e.clientX, y0: e.clientY, px: e.clientX, t0: performance.now(), head: v < 0.42, w: r.width, accH: 0, flips: 0, sign: 0, moved: false, petted: false, long: false };
+    drag.current = { id: e.pointerId, x0: e.clientX, y0: e.clientY, px: e.clientX, t0: performance.now(), head: v < 0.42, w: r.width, accH: 0, flips: 0, sign: 0, moved: false, petted: false, long: false, trail: [{ x: e.clientX, y: e.clientY, t: performance.now() }] };
     const T = three.current; if (T) { T.drag = true; T.lookX = (u - 0.5) * 0.8; }
     const d = drag.current;
     timers.current.push(setTimeout(() => { if (drag.current === d && !d.moved) { d.long = true; setMood('kiss'); haptic(); glowUp(0.7); cb.current.onPet?.(); } }, 600));
   };
   const move = e => {
     const d = drag.current; if (!d || d.id !== e.pointerId) return;
+    if (d.trail) { d.trail.push({ x: e.clientX, y: e.clientY, t: performance.now() }); if (d.trail.length > 8) d.trail.shift(); }
     if (d.grab) {
       const T = three.current; if (!T?.grab) return;
       T.grab.ndc = ndcOf(e, T.grab.r);
@@ -508,11 +586,34 @@ export default function Creature3D({ pet, mood: moodStat = 70, width = 6, face =
     if (d.head && !d.petted && d.accH > d.w * 0.5) { d.petted = true; setMood(pick(['love', 'shy'])); play('touch'); haptic(); glowUp(0.8); cb.current.onPet?.(); }
     if (!d.annoyed && !d.head && Math.hypot(mx, my) > d.w * 0.45) { d.annoyed = true; setMood('annoyed'); glowUp(-0.9); cb.current.onAnnoyed?.(); }
   };
+  // a fast flick (finger still moving fast when it lets go) spins it that way
+  const tryFlick = (d, T) => {
+    const now = performance.now(), tr = d.trail.filter(q => now - q.t < 110);
+    if ((d.moved || d.held || d.grab) && tr.length >= 2) {
+      const a = tr[0], b = tr.at(-1), dt = Math.max(16, b.t - a.t);
+      const vx = (b.x - a.x) / dt, vy = (b.y - a.y) / dt, sp = Math.hypot(vx, vy);   // px per ms
+      if (sp > 0.75 && now - d.t0 < 700) {
+        const horiz = Math.abs(vx) >= Math.abs(vy);
+        const S = horiz ? T.spinY : T.spinX;
+        S.v = Math.max(-34, Math.min(34, S.v + (horiz ? vx : vy) * 9 * (720 / d.w)));
+        const turns = Math.abs(S.v) / 9;
+        clearTimers(); setMood(turns > 2.2 ? 'surprise' : 'laugh'); play('touch'); haptic(); glowUp(0.5);
+        for (const j of T.jelly) j.vel.add(new THREE.Vector3(rand(-1, 1), rand(-0.3, 0.3), rand(-1, 1)).multiplyScalar(0.5 * Math.min(1, turns / 2) * T.scale));
+        S.onStop = () => {
+          if (turns > 2.2) { react('dizzy', [['dizzy', 0]], 1); glowUp(-0.4); cb.current.onDizzy?.(); }
+          else react(pick(['happy', 'cheer', 'squish']), [['happy', 0]], 0.6);
+        };
+        return true;
+      }
+    }
+    return false;
+  };
   const up = e => {
     const d = drag.current; if (!d || d.id !== e.pointerId) return;
     drag.current = null;
     if (d.grab) {
       const T = three.current; if (T) { T.grab = null; T.drag = false; T.pull = null; }
+      if (T && performance.now() - d.t0 < 450 && tryFlick(d, T)) return;
       clearTimers();
       if (d.held) react(pick(['happy', 'cheer', 'squish', 'jump']), [['happy', 0]], 0.8);
       else timers.current.push(setTimeout(() => setMood(null), 700));
@@ -520,6 +621,7 @@ export default function Creature3D({ pet, mood: moodStat = 70, width = 6, face =
       return;
     }
     const T = three.current; if (T) { T.drag = false; T.pull = null; T.lookX = 0; }
+    if (T && tryFlick(d, T)) return;
     const quick = performance.now() - d.t0 < 300 && !d.moved;
     if (quick) {
       if (state.current.asleep) react('bounce', [['surprise', 0]], 1.2);
@@ -535,9 +637,10 @@ export default function Creature3D({ pet, mood: moodStat = 70, width = 6, face =
       <div className="jelly-shadow" />
       <div ref={stage} aria-hidden="true" style={{ position: 'absolute', inset: `${-PAD * 100}%`, pointerEvents: 'none' }} />
       <div ref={host} role="button" aria-label="小生物，可以點、摸頭或拖曳" className="jelly-hit"
-        style={{ position: 'absolute', inset: 0, touchAction: 'none' }}
+        style={{ position: 'absolute', inset: 0, touchAction: 'none', pointerEvents: interactive ? undefined : 'none' }}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
       {!ready && <img src={art('creature')} alt="" style={{ position: 'absolute', inset: '8% 10%', width: '80%', opacity: 0.5, pointerEvents: 'none' }} />}
+      {pops.map(p => <span key={p.id} className={`pop pop-${p.kind}`} style={{ left: `${p.u * 100}%`, top: `${p.v * 100}%`, '--dx': p.dx, animationDelay: `${p.delay}s` }}>{{ heart: '♥', note: '♪', z: 'Z' }[p.kind]}</span>)}
       {say && <div className="speech" style={{ left: '50%', top: '-0.3rem', transform: 'translateX(-50%)' }}>{say}</div>}
     </div>
   );

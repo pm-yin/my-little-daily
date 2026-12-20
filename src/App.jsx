@@ -6,7 +6,7 @@ import TouchFx from './components/TouchFx';
 import Loading from './components/Loading';
 import { unlockAudio, music } from './lib/sound';
 import Onboarding from './screens/Onboarding';
-import Home, { LetterSheet, StatusSheet } from './screens/Home';
+import Home, { LetterSheet, StatusSheet, BackgroundSheet } from './screens/Home';
 import Murmur, { AIConsentSheet } from './screens/Murmur';
 import Diary, { DayFlow } from './screens/Diary';
 import Wall, { ArrangeFlow } from './screens/Wall';
@@ -15,7 +15,7 @@ import SettingsFlow from './screens/Settings';
 
 const TABS = { home: Home, murmur: Murmur, diary: Diary, wall: Wall };
 const FLOWS = { paint: PaintFlow, feed: FeedFlow, photo: PhotoFlow, settings: SettingsFlow, day: DayFlow, arrange: ArrangeFlow };
-const SHEETS = { letter: LetterSheet, status: StatusSheet, aiConsent: AIConsentSheet };
+const SHEETS = { letter: LetterSheet, status: StatusSheet, aiConsent: AIConsentSheet, background: BackgroundSheet };
 
 function Shell() {
   const { save, tab, flows, sheet, toast } = useApp();

@@ -14,7 +14,7 @@
   --shadow: 0 0.06rem 0.18rem rgba(90, 58, 46, 0.18);
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
-  --tabbar-h: calc(2.3rem + var(--safe-bottom));
+  --tabbar-h: calc(2.75rem + var(--safe-bottom));
   --tab-overlap: 0.9rem;   /* pages run under the tab bar's rounded corners */
   font-family: "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", "Microsoft JhengHei", system-ui, sans-serif;
   color: var(--brown);
@@ -62,7 +62,7 @@ img { -webkit-user-drag: none; user-select: none; }
 .square-btn:active { transform: scale(.94); }
 
 /* ---- tab bar (always on the four main pages) */
-.tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: var(--tabbar-h); padding-bottom: var(--safe-bottom); background: #ffedd3; border: 0.03rem solid #573127; border-bottom: none; border-radius: var(--tab-overlap) var(--tab-overlap) 0 0; display: flex; z-index: 10; box-shadow: 0 -0.04rem 0.16rem rgba(87,49,39,.12); }
+.tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: var(--tabbar-h); padding-top: 0.34rem; padding-bottom: var(--safe-bottom); box-sizing: border-box; background: #ffedd3; border: 0.03rem solid #573127; border-bottom: none; border-radius: var(--tab-overlap) var(--tab-overlap) 0 0; display: flex; z-index: 10; box-shadow: 0 -0.04rem 0.16rem rgba(87,49,39,.12); }
 .tabbar button { flex: 1; display: flex; align-items: center; justify-content: center; position: relative; }
 .tabbar img { height: 2rem; width: auto; transition: transform .15s, filter .15s; filter: grayscale(.45) opacity(.75); }
 .tabbar button.on img { filter: none; transform: translateY(-0.08rem) scale(1.06); }
@@ -242,8 +242,9 @@ img { -webkit-user-drag: none; user-select: none; }
   box-shadow: 0 0 0.12rem #ffe9a8, 0 0 0.3rem rgba(255, 214, 120, 0.75);
 }
 .loading-enter {
-  position: absolute; left: 50%; top: 85.2%; transform: translateX(-50%);
-  border: 0; background: rgba(255, 246, 222, 0.16); color: #fff8e6;
+  /* halfway between the creature in the picture (feet at ~55%) and the loading bar (82%) */
+  position: absolute; left: 50%; top: 68%; transform: translate(-50%, -50%);
+  border: 0; background: rgba(42, 50, 26, 0.86); color: #fff8e6;
   font: inherit; font-weight: 800; font-size: 0.42rem; letter-spacing: 0.04em; white-space: nowrap;
   padding: 0.2rem 0.55rem; border-radius: 99px;
   box-shadow: 0 0 0 0.03rem rgba(255, 240, 200, 0.55), 0 0 0.35rem rgba(255, 214, 120, 0.45);
@@ -254,3 +255,10 @@ img { -webkit-user-drag: none; user-select: none; }
 }
 @keyframes enter-glow { 50% { box-shadow: 0 0 0 0.03rem rgba(255, 240, 200, 0.8), 0 0 0.6rem rgba(255, 214, 120, 0.75); } }
 .loading.ready { cursor: pointer; }
+
+/* ---- background picker */
+.bg-choices { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.18rem; padding: 0.1rem 0.05rem 0.15rem; }
+.bg-choice { display: flex; flex-direction: column; align-items: center; gap: 0.08rem; font-size: 0.3rem; font-weight: 700; color: #6b4a3a; }
+.bg-thumb { width: 100%; aspect-ratio: 9 / 16; border-radius: 0.2rem; background: #f3e3cf center / cover no-repeat; display: grid; place-items: center;
+  box-shadow: 0 0 0 0.03rem #e2cdb6; transition: box-shadow .15s; }
+.bg-choice.on .bg-thumb { box-shadow: 0 0 0 0.07rem #a36b3f; }

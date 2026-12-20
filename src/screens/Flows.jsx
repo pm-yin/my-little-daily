@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useApp } from '../lib/store';
 import { MOODS, PAINT_COLORS, shortDate, newDay, feedOutcome, HUNGRY_BELOW, addAffection } from '../lib/game';
 import { DrawPad, DrawTools, Flow, Palette } from '../components/ui';
 import { art } from '../lib/art';
 import { bakeCreature, CREATURE_W, CREATURE_H } from '../lib/creatureArt';
 import FeedScene from './FeedScene';
+const Creature3D = lazy(() => import('../components/Creature3D'));
 import { play } from '../lib/sound';
 import { shareImage, tap } from '../lib/platform';
 
@@ -131,7 +132,7 @@ export function FeedFlow() {
     <Flow title={step !== 'done' ? '開動囉～' : outcome.full ? '吃不下了～' : '太棒了！'} sub={step === 'done' ? null : `${name}在等你餵牠`}
       onBack={step === 'done' ? back : () => setStep('draw')}
       actions={step === 'done' && <button className="btn btn-primary" onClick={() => { play('click'); back(); }}>{hungry ? '完成任務' : '回到小屋'}</button>}>
-      <FeedScene pet={save.pet} food={food} bites={outcome.bites} full={outcome.full} onFinished={finished} />
+      <FeedScene pet={save.pet} food={food} bites={outcome.bites} full={outcome.full} onFinished={finished} use3d={save.settings.creature3d !== false} mood={save.stats.mood} />
       {step === 'done' && (
         <p style={{ textAlign: 'center', fontSize: '0.4rem', margin: '0.2rem' }}>
           {outcome.full ? `${name}只咬了一小口就飽了。親密度 +${outcome.intimacy}` : `牠很喜歡你做的食物！飽足感 +${outcome.fullness}・親密度 +${outcome.intimacy}`}
@@ -161,7 +162,25 @@ const POSES = [
   ['lie', '躺平', { sx: 1, sy: 1, r: 90 }],
   ['flipover', '倒立', { sx: 1, sy: 1, r: 180 }],
 ];
+// the 3D creature can really pose: p3 = an action held at one moment, or an animation clip paused
+const POSES_3D = [
+  ['stand', '站好', { sx: 1, sy: 1, r: 0 }],
+  ['wave', '揮手', { sx: 1, sy: 1, r: 0, p3: { move: 'waveHi', p: 0.5 } }],
+  ['cheer', '歡呼', { sx: 1, sy: 1, r: 0, p3: { move: 'cheer', p: 0.5 } }],
+  ['fly', '飛起來', { sx: 1, sy: 1, r: 0, p3: { move: 'flap', p: 0.5 } }],
+  ['dance', '跳舞', { sx: 1, sy: 1, r: 0, p3: { move: 'dance', p: 1 / 12 } }],
+  ['kick', '踢腳', { sx: 1, sy: 1, r: 0, p3: { move: 'kick', p: 1 / 8 } }],
+  ['stretch', '伸懶腰', { sx: 1, sy: 1, r: 0, p3: { move: 'stretch', p: 0.5 } }],
+  ['squash', '扁扁', { sx: 1, sy: 1, r: 0, p3: { move: 'squish', p: 0.5 } }],
+  ['sit', '坐下', { sx: 1, sy: 1, r: 0, p3: { clip: 'sit', at: 0.98 } }],
+  ['tired', '累累', { sx: 1, sy: 1, r: 0, p3: { clip: 'tired', at: 0.5 } }],
+  ['tilt', '歪頭', { sx: 1, sy: 1, r: -16 }],
+  ['lean', '靠過來', { sx: 0.96, sy: 1.04, r: 28 }],
+  ['lie', '躺平', { sx: 1, sy: 1, r: 90 }],
+  ['flipover', '倒立', { sx: 1, sy: 1, r: 180 }],
+];
 const POSE_MAP = Object.fromEntries(POSES.map(([id, , t]) => [id, t]));
+const POSE_MAP_3D = Object.fromEntries(POSES_3D.map(([id, , t]) => [id, t]));
 const BASE_W = 3.6;   // creature width in rem at 100%
 const clampN = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
@@ -200,6 +219,11 @@ export function PhotoFlow() {
   const ptrs = useRef(new Map());
   const gest = useRef(null);
   const pet = save.pet;
+  const [no3d, setNo3d] = useState(false);
+  const use3d = save.settings.creature3d !== false && !no3d;
+  const [yaw, setYaw] = useState(0);
+  const api3d = useRef(null);
+  const poses = use3d ? POSES_3D : POSES;
 
   useEffect(() => {
     let stream;
@@ -209,7 +233,7 @@ export function PhotoFlow() {
     return () => stream && stream.getTracks().forEach(t => t.stop());
   }, []);
 
-  const P = POSE_MAP[pose];
+  const P = (use3d ? POSE_MAP_3D : POSE_MAP)[pose] || POSE_MAP.stand;
   const angle = rot + P.r;
   const sx = scale * P.sx * (flip ? -1 : 1), sy = scale * P.sy;
 
@@ -262,13 +286,19 @@ export function PhotoFlow() {
     g.translate(pos.x * W, pos.y * H);
     g.rotate(angle * Math.PI / 180);
     g.scale(sx, sy);
-    g.drawImage(await bakeCreature(pet, face), -bw / 2, -bh / 2, bw, bh);
+    const snap = use3d && api3d.current?.snapshot();
+    const cvs = use3d && body.current.querySelector('canvas');
+    if (snap && cvs) {
+      // the 3D canvas reaches past the creature's box on every side; draw it at its laid-out size
+      const cw = cvs.offsetWidth * k, ch = cvs.offsetHeight * k;
+      g.drawImage(snap, -cw / 2, -ch / 2, cw, ch);
+    } else g.drawImage(await bakeCreature(pet, face), -bw / 2, -bh / 2, bw, bh);
     g.restore();
     g.font = `600 ${W * 0.035}px "PingFang TC","Noto Sans TC",sans-serif`; g.fillStyle = 'rgba(255,255,255,.9)';
     g.textAlign = 'right'; g.fillText(`${new Date().toLocaleDateString('zh-TW')} · 每天一點點`, W * 0.95, H * 0.96);
     setShot(c.toDataURL('image/png'));
   };
-  const reset = () => { play('back'); setPos({ x: 0.5, y: 0.62 }); setScale(1); setRot(0); setFlip(false); setFace(null); setPose('stand'); };
+  const reset = () => { play('back'); setPos({ x: 0.5, y: 0.62 }); setScale(1); setRot(0); setFlip(false); setFace(null); setPose('stand'); setYaw(0); };
 
   if (shot) {
     return (
@@ -285,7 +315,7 @@ export function PhotoFlow() {
   }
   const chips = tab === 'face'
     ? PHOTO_FACES.map(([id, label]) => <button key={label} className={face === id ? 'on' : ''} onClick={() => { play('click'); setFace(id); }}>{label}</button>)
-    : POSES.map(([id, label]) => <button key={id} className={pose === id ? 'on' : ''} onClick={() => { play('click'); setPose(id); }}>{label}</button>);
+    : poses.map(([id, label]) => <button key={id} className={pose === id ? 'on' : ''} onClick={() => { play('click'); setPose(id); }}>{label}</button>);
   return (
     <Flow title="和小生物拍照" sub={live ? '拖曳移動・兩指縮放旋轉' : '沒有相機權限，先用房間背景・兩指縮放旋轉'}
       actions={<>
@@ -295,7 +325,12 @@ export function PhotoFlow() {
       <div ref={stage} className="photo-stage" style={{ background: `#333 url(${art('room_photo')}) center / cover` }} {...handlers}>
         <video ref={video} autoPlay playsInline muted style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', display: live ? 'block' : 'none' }} />
         <div ref={body} className="posed" style={{ left: `${pos.x * 100}%`, top: `${pos.y * 100}%`, transform: `translate(-50%, -50%) rotate(${angle}deg) scale(${sx}, ${sy})`, transition: busy ? 'none' : undefined }}>
-          <PosedCreature pet={pet} face={face} width={BASE_W} />
+          {use3d
+            ? <Suspense fallback={<PosedCreature pet={pet} face={face} width={BASE_W} />}>
+                <Creature3D className="posed-creature" pet={pet} mood={save.stats.mood} width={BASE_W * 1.3} face={face} apiRef={api3d}
+                  interactive={false} still idle={false} yaw={yaw} pose={P.p3 || null} onFail={() => setNo3d(true)} />
+              </Suspense>
+            : <PosedCreature pet={pet} face={face} width={BASE_W} />}
         </div>
         {flash && <div style={{ position: 'absolute', inset: 0, background: '#fff', animation: 'fade .18s reverse' }} />}
       </div>
@@ -304,7 +339,12 @@ export function PhotoFlow() {
         <button className="square-btn tool" aria-label="放大" onClick={() => { play('click'); setScale(v => clampN(v * 1.12, 0.4, 2.4)); }}>＋</button>
         <button className="square-btn tool" aria-label="向左轉" onClick={() => { play('click'); setRot(v => v - 15); }}>⟲</button>
         <button className="square-btn tool" aria-label="向右轉" onClick={() => { play('click'); setRot(v => v + 15); }}>⟳</button>
-        <button className="square-btn tool" aria-label="左右翻轉" onClick={() => { play('click'); setFlip(v => !v); }}>⇋</button>
+        {use3d
+          ? <>
+              <button className="square-btn tool" aria-label="轉身向左" onClick={() => { play('click'); setYaw(v => v - Math.PI / 6); }} style={{ fontSize: '0.28rem', fontWeight: 700 }}>轉左</button>
+              <button className="square-btn tool" aria-label="轉身向右" onClick={() => { play('click'); setYaw(v => v + Math.PI / 6); }} style={{ fontSize: '0.28rem', fontWeight: 700 }}>轉右</button>
+            </>
+          : <button className="square-btn tool" aria-label="左右翻轉" onClick={() => { play('click'); setFlip(v => !v); }}>⇋</button>}
         <button className="square-btn tool" aria-label="還原" onClick={reset} style={{ fontSize: '0.3rem', fontWeight: 700 }}>還原</button>
       </div>
       <div className="panel" style={{ marginTop: '0.08rem' }}>
