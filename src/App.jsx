@@ -18,7 +18,10 @@ const SHEETS = { letter: LetterSheet, status: StatusSheet, aiConsent: AIConsentS
 
 function Shell() {
   const { save, tab, flows, sheet, toast } = useApp();
-  useEffect(() => { music(tab === 'wall' ? 'bgm_flower' : 'bgm_main'); }, [tab]);
+  // the opening (welcome / naming / loading) has its own song; the whole game after that plays the
+  // flower-wall song, which doesn't feel repetitive when it loops for a long time
+  const onboarded = !!save?.onboarded;
+  useEffect(() => { music(onboarded ? 'bgm_flower' : 'bgm_main'); }, [onboarded]);
   if (!save) return <div className="app" />;
   if (!save.onboarded) return <div className="app" onPointerDown={unlockAudio}><Onboarding /><TouchFx /></div>;
 
