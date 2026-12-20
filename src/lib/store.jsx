@@ -1,6 +1,6 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { SAVE_KEY, newSave, newDay, dayKey, decayStats } from './game';
+import { SAVE_KEY, newSave, newDay, dayKey, decayStats, levelOf } from './game';
 import { loadJSON, saveJSON, removeKey, onHardwareBack } from './platform';
 import { setVolumes, play } from './sound';
 
@@ -22,9 +22,20 @@ export function AppProvider({ children }) {
       const base = newSave();
       const loaded = s ? { ...base, ...s, pet: { ...base.pet, ...s.pet }, settings: { ...base.settings, ...s.settings } } : base;
       loaded.stats = decayStats({ ...base.stats, ...loaded.stats });
+      // saves from before levels: count the affection already earned
+      if (s && s.bond === undefined) { loaded.bond = Math.max(0, (s.stats?.intimacy ?? 20) - 20); loaded.seenLevel = levelOf(loaded.bond); }
       setSave(loaded);
     });
   }, []);
+
+  // ---- stats keep changing while the app is open (and catch up when it comes back)
+  useEffect(() => {
+    if (!save) return undefined;
+    const tick = () => { if (!document.hidden) setSave(s => ({ ...s, stats: decayStats(s.stats) })); };
+    const id = setInterval(tick, 60000);
+    document.addEventListener('visibilitychange', tick);
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', tick); };
+  }, [!!save]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- persist (debounced) + keep sound volumes in sync
   useEffect(() => {

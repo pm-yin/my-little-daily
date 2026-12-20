@@ -7,7 +7,7 @@ import { MonthGrid } from './Diary';
 import { play } from '../lib/sound';
 import { tap } from '../lib/platform';
 import Deco from '../components/Deco';
-import { DECOS, DECO_MAP, THEMES, THEME_MAP, flowerCount, nextUnlock } from '../lib/decor';
+import { DECOS, DECO_MAP, THEMES, THEME_MAP, nextUnlock, lockInfo } from '../lib/decor';
 
 export const WALL_RATIO = 4 / 3; // height / width
 const FLOWER_RATIO = 945 / 890;
@@ -202,7 +202,6 @@ export function ArrangeFlow() {
   const gest = useRef(null);        // { mode: 'item' | 'view' | 'tap', it, view, p: [{x,y}], moved }
 
   const finished = Object.values(save.days).filter(d => d.finished).sort((a, b) => b.key.localeCompare(a.key));
-  const count = flowerCount(save);
   const placed = new Set(items.filter(i => !i.deco).map(i => i.key));
   const basket = finished.filter(d => !placed.has(d.key));
   const selItem = items.find(i => i.id === sel);
@@ -288,11 +287,11 @@ export function ArrangeFlow() {
   };
   const addFlower = key => add({ key, s: 0.3, r: ((items.length * 7) % 17) - 8 });
   const addDeco = d => {
-    if (d.need > count) { play('discard'); showToast(`再開 ${d.need - count} 朵花就能解鎖`); return; }
+    { const L = lockInfo(d, save); if (L.locked) { play('discard'); showToast(L.hint); return; } }
     add({ deco: d.id, s: d.s });
   };
   const pickTheme = t => {
-    if (t.need > count) { play('discard'); showToast(`再開 ${t.need - count} 朵花就能解鎖`); return; }
+    { const L = lockInfo(t, save); if (L.locked) { play('discard'); showToast(L.hint); return; } }
     play('switch'); setTheme(t.id);
   };
   const remove = () => { play('discard'); setItems(list => list.filter(i => i.id !== sel)); setSel(null); };
@@ -347,23 +346,23 @@ export function ArrangeFlow() {
             </button>
           )) : <span className="muted basket-empty">{finished.length ? '所有的花都掛上牆了' : '還沒有花，先去寫碎碎念吧'}</span>)}
           {panel === 'decos' && DECOS.map(d => {
-            const locked = d.need > count;
+            const L = lockInfo(d, save), locked = L.locked;
             const w = 1.05, h = Math.min(1.05, w * d.ratio);
             return (
-              <button key={d.id} className={locked ? 'locked' : ''} aria-label={locked ? `${d.name}（再開 ${d.need - count} 朵花解鎖）` : `放上${d.name}`} onClick={() => addDeco(d)}>
+              <button key={d.id} className={locked ? 'locked' : ''} aria-label={locked ? `${d.name}（${L.hint}）` : `放上${d.name}`} onClick={() => addDeco(d)}>
                 <div style={{ width: '1.05rem', height: '1.05rem', display: 'grid', placeItems: 'center' }}>
                   <Deco id={d.id} pet={save.pet} style={{ width: `${h / d.ratio}rem`, height: `${h}rem` }} />
                 </div>
-                <span>{locked ? `🔒 ${d.need} 朵` : d.id === 'pet' ? save.pet.name : d.name}</span>
+                <span>{locked ? `🔒 ${L.label}` : d.id === 'pet' ? save.pet.name : d.name}</span>
               </button>
             );
           })}
           {panel === 'themes' && THEMES.map(t => {
-            const locked = t.need > count;
+            const L = lockInfo(t, save), locked = L.locked;
             return (
-              <button key={t.id} className={`${locked ? 'locked' : ''} ${theme === t.id ? 'on' : ''}`} aria-label={locked ? `${t.name}（再開 ${t.need - count} 朵花解鎖）` : `換成${t.name}`} onClick={() => pickTheme(t)}>
+              <button key={t.id} className={`${locked ? 'locked' : ''} ${theme === t.id ? 'on' : ''}`} aria-label={locked ? `${t.name}（${L.hint}）` : `換成${t.name}`} onClick={() => pickTheme(t)}>
                 <div className="theme-chip" style={{ background: t.bg }}><div style={{ background: t.rail }} /></div>
-                <span>{locked ? `🔒 ${t.need} 朵` : t.name}</span>
+                <span>{locked ? `🔒 ${L.label}` : t.name}</span>
               </button>
             );
           })}

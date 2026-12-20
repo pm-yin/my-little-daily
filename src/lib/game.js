@@ -50,6 +50,8 @@ export function newSave() {
     onboarded: false,
     pet: { name: '', body: 0, belly: 0, blush: 0 },
     stats: { fullness: 66, energy: 80, health: 90, mood: 70, intimacy: 20, updatedAt: Date.now() },
+    bond: 0,         // lifetime affection -> level
+    seenLevel: 1,    // last level-up shown
     days: {},        // 'YYYY-MM-DD' -> Day
     // The arranged flower wall. x / y: centre as a fraction of the wall, s: width as a fraction of the wall, r: degrees.
     // Array order is stacking order (last = front).
@@ -76,17 +78,64 @@ const WEEK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export const headerDate = (d = new Date()) => `${d.getMonth() + 1}/${d.getDate()} ${WEEK[d.getDay()]}`;
 export const shortDate = k => { const d = parseKey(k); return `${d.getMonth() + 1}/${d.getDate()}`; };
 
-// ---- stats decay since the last visit
+// ---- stats over time
+// Run on every start and once a minute while the app is open. Simulated hour by hour so a long
+// absence goes through nights and days properly.
+//  飽足感 fullness  -2/h always (≈ one meal a day keeps it above "hungry")
+//  精神   energy    -2.5/h awake (07–23), +10/h while it sleeps at night
+//  心情   mood      hungry -1.5/h, starving (<25) -3/h, exhausted (<20) -1/h, otherwise drifts back to 70 (floor 15)
+//  健康度 health    starving (<20) -1.5/h (floor 20), fed (>50) +0.5/h
+//  親密度 intimacy  only fades when you stay away: -2 a day after the first two days
+export const ENERGY_LOW = 25;
 export function decayStats(stats, now = Date.now()) {
-  const hours = Math.max(0, (now - (stats.updatedAt || now)) / 3600000);
-  if (hours < 0.01) return stats;
-  const clamp = v => Math.max(0, Math.min(100, v));
-  return {
-    ...stats,
-    fullness: clamp(stats.fullness - hours * FULLNESS_DROP_PER_HOUR),
-    energy: clamp(stats.energy + hours * 1.5),
-    updatedAt: now,
-  };
+  const from = stats.updatedAt || now;
+  let hours = Math.max(0, (now - from) / 3600000);
+  if (hours < 1 / 120) return stats;
+  hours = Math.min(hours, 24 * 30);
+  const c = v => Math.max(0, Math.min(100, v));
+  const s = { ...stats };
+  let t = from, left = hours;
+  while (left > 0) {
+    const h = Math.min(1, left);
+    const hour = new Date(t).getHours();
+    const night = hour >= 23 || hour < 7;
+    s.fullness = c(s.fullness - FULLNESS_DROP_PER_HOUR * h);
+    s.energy = c(s.energy + (night ? 10 : -2.5) * h);
+    let dm = 0;
+    if (s.fullness < 25) dm -= 3; else if (s.fullness < HUNGRY_BELOW) dm -= 1.5;
+    if (s.energy < 20) dm -= 1;
+    if (dm === 0) dm = Math.sign(70 - s.mood) * Math.min(1, Math.abs(70 - s.mood));
+    s.mood = Math.max(Math.min(s.mood, 15), c(s.mood + dm * h));   // a cozy app: never below 15 by neglect alone
+    if (s.fullness < 20) s.health = Math.max(Math.min(s.health, 20), c(s.health - 1.5 * h)); else if (s.fullness > 50) s.health = c(s.health + 0.5 * h);
+    t += h * 3600000; left -= h;
+  }
+  if (hours > 48) s.intimacy = c(s.intimacy - (hours - 48) / 24 * 2);
+  s.updatedAt = now;
+  return s;
+}
+
+// ---- affection and levels
+// 親密度 (0–100) is how close it feels right now; every point earned also goes into `bond`, which
+// never goes down and sets the level. Petting and tapping count for at most PET_CAP a day.
+export const LEVELS = [0, 8, 20, 35, 55, 80, 110, 145, 185, 230];   // bond needed for Lv.1 … Lv.10
+export const PET_CAP = 4;
+export const levelOf = bond => { let l = 1; LEVELS.forEach((need, i) => { if (bond >= need) l = i + 1; }); return l; };
+export function levelProgress(bond = 0) {
+  const lv = levelOf(bond), cur = LEVELS[lv - 1], next = LEVELS[lv];
+  return { lv, max: next === undefined, into: bond - cur, need: next === undefined ? 0 : next - cur, pct: next === undefined ? 1 : (bond - cur) / (next - cur) };
+}
+// add affection to a save (mutates); source 'pet' is capped per day
+export function addAffection(s, n, source) {
+  if (source === 'pet') {
+    const k = dayKey();
+    s.petToday = s.petToday?.day === k ? s.petToday : { day: k, n: 0 };
+    n = Math.max(0, Math.min(n, PET_CAP - s.petToday.n));
+    s.petToday.n += n;
+  }
+  if (n <= 0) return 0;
+  s.stats.intimacy = Math.min(100, s.stats.intimacy + n);
+  s.bond = (s.bond || 0) + n;
+  return n;
 }
 
 // ---- today's tasks (the letter on the home screen)

@@ -6,6 +6,7 @@ import { Flower, Sheet } from '../components/ui';
 import { art } from '../lib/art';
 import { play } from '../lib/sound';
 import { flowerCount, unlockedAt } from '../lib/decor';
+import { addAffection } from '../lib/game';
 
 function SwipeItem({ m, onDelete }) {
   const [x, setX] = useState(0);
@@ -66,7 +67,7 @@ export default function Murmur() {
     updateDay(today, (d, s) => {
       Object.assign(d, { finished: true, summary: result.summary, message: result.message, mood: result.mood });
       d.flower = d.flower || { painted: null };
-      if (firstTime) { s.stats.mood = Math.min(100, s.stats.mood + 10); s.stats.intimacy = Math.min(100, s.stats.intimacy + 5); }
+      if (firstTime) { s.stats.mood = Math.min(100, s.stats.mood + 10); addAffection(s, 5); }
     });
     setBusy(false); setAdding(false); play('sparkle');
     if (firstTime) {

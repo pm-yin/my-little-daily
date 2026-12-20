@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../lib/store';
-import { MOODS, PAINT_COLORS, shortDate, newDay, feedOutcome, HUNGRY_BELOW } from '../lib/game';
+import { MOODS, PAINT_COLORS, shortDate, newDay, feedOutcome, HUNGRY_BELOW, addAffection } from '../lib/game';
 import { DrawPad, DrawTools, Flow, Palette } from '../components/ui';
 import { art } from '../lib/art';
 import { bakeCreature, CREATURE_W, CREATURE_H } from '../lib/creatureArt';
@@ -86,7 +86,8 @@ export function FeedFlow() {
   const finished = () => {
     const o = outcome;
     update(s => {
-      for (const k of ['fullness', 'intimacy', 'mood', 'health']) s.stats[k] = Math.min(100, s.stats[k] + o[k]);
+      for (const k of ['fullness', 'mood', 'health']) s.stats[k] = Math.min(100, s.stats[k] + o[k]);
+      addAffection(s, o.intimacy);
       return s;
     });
     updateDay(today, d => { d.fedAt = Date.now(); d.feeds = (d.feeds || 0) + 1; });

@@ -1,10 +1,12 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../lib/store';
-import { STAT_KEYS, HUNGRY_BELOW, headerDate, todayTasks, newDay } from '../lib/game';
+import { STAT_KEYS, HUNGRY_BELOW, ENERGY_LOW, headerDate, todayTasks, newDay, addAffection, levelProgress } from '../lib/game';
 import { Sheet } from '../components/ui';
 import JellyCreature from '../components/Jelly';
 import Wander from '../components/Wander';
+import { enableShake, onShake } from '../lib/shake';
 import { art } from '../lib/art';
+import { unlockedAtLevel, DECOS, THEMES } from '../lib/decor';
 import { play } from '../lib/sound';
 
 const IDLE_LINES = ['今天也慢慢來就好', '我在這裡陪你喔', '摸摸我～', '要不要一起發呆？', '今天的天氣好舒服'];
@@ -19,18 +21,55 @@ export default function Home() {
 
   const greeting = useMemo(() => {
     if (save.stats.fullness < HUNGRY_BELOW) return '肚子有點餓了……';
+    if (save.stats.energy < ENERGY_LOW) return '有點睏了……';
     if (!day.finished && day.murmurs.length === 0) return '今天過得怎麼樣？';
     if (day.finished) return '今天辛苦了，晚安～';
     return '今天也慢慢來就好';
-  }, [save.stats.fullness, day.finished, day.murmurs.length]);
+  }, [save.stats.fullness, save.stats.energy, day.finished, day.murmurs.length]);
 
   const speak = line => { clearTimeout(sayTimer.current); setSay(line); sayTimer.current = setTimeout(() => setSay(null), 1800); };
-  const cheer = n => update(s => { s.stats.intimacy = Math.min(100, s.stats.intimacy + n); s.stats.mood = Math.min(100, s.stats.mood + n); return s; });
-  const onTap = () => { speak(IDLE_LINES[Math.floor(Math.random() * IDLE_LINES.length)]); cheer(0.5); };
-  const onPet = () => { speak('好舒服～'); cheer(1); };
-  const onAnnoyed = () => speak('不要一直拉我啦！');
+  const cheer = n => update(s => { addAffection(s, n, 'pet'); s.stats.mood = Math.min(100, s.stats.mood + n); return s; });
   const hour = new Date().getHours();
-  const face = save.stats.fullness < HUNGRY_BELOW ? 'sad' : (hour >= 23 || hour < 6) ? 'sleep' : null;
+  const night = hour >= 23 || hour < 6;
+  const face = save.stats.fullness < HUNGRY_BELOW ? 'sad' : night ? 'sleep' : save.stats.energy < ENERGY_LOW ? 'yawn' : null;
+  // shake the phone: it sloshes about; keep going and it gets dizzy
+  const jelly = useRef(null);
+  const shakes = useRef([]);
+  const shakeOn = save.settings.shake !== false;
+  useEffect(() => {
+    if (!shakeOn) return undefined;
+    return onShake(({ strength }) => {
+      const api = jelly.current; if (!api) return;
+      const t = performance.now();
+      shakes.current = [...shakes.current.filter(x => t - x < 6000), t];
+      api.jolt(strength);
+      if (navigator.vibrate) navigator.vibrate(30);
+      if (shakes.current.length >= 3) {
+        shakes.current = [];
+        api.perform('stagger', 'dizzy', null, 1.2); play('discard');
+        speak('頭好暈……不要再搖了啦');
+        update(s => { s.stats.mood = Math.max(0, s.stats.mood - 2); return s; });
+      } else if (face === 'sleep') {
+        api.perform('hop', [['surprise', 0]], null, 1.2); speak('嗯……？誰在搖我');
+      } else {
+        api.perform('wiggle', [['surprise', 0], ['laugh', 0.5]], 'note', 0.6); play('touch');
+        speak(['哇！地震了嗎？', '咻咻咻～好好玩', '晃來晃去～'][Math.floor(Math.random() * 3)]);
+      }
+    });
+  }, [shakeOn, face]); // eslint-disable-line react-hooks/exhaustive-deps
+  const askShake = () => { if (shakeOn) enableShake(); };   // iOS: motion permission needs a tap
+
+  const onTap = () => { askShake(); speak(IDLE_LINES[Math.floor(Math.random() * IDLE_LINES.length)]); cheer(0.5); };
+  const onPet = () => { askShake(); speak('好舒服～'); cheer(1); };
+  const onAnnoyed = () => speak('不要一直拉我啦！');
+  const prog = levelProgress(save.bond || 0);
+  // level up: shown until dismissed (seenLevel catches up then)
+  const seen = save.seenLevel || 1;
+  const levelUp = prog.lv > seen ? { lv: prog.lv, items: Array.from({ length: prog.lv - seen }, (_, i) => unlockedAtLevel(seen + 1 + i)).flat() } : null;
+  const shownLevel = useRef(seen);
+  const upLv = levelUp?.lv;
+  useEffect(() => { if (upLv && shownLevel.current !== upLv) { shownLevel.current = upLv; play('complete'); } }, [upLv]);
+  const closeLevelUp = () => { play('click'); update(s => { s.seenLevel = prog.lv; return s; }); };
 
   return (
     <section className="screen with-tabs">
@@ -39,7 +78,10 @@ export default function Home() {
         <div>
           <div style={{ fontSize: '0.38rem', letterSpacing: '0.08em', fontWeight: 600 }}>{headerDate()}</div>
           <div style={{ fontSize: '0.38rem', letterSpacing: '0.12em', marginTop: '0.06rem' }}>{greeting}</div>
-          <div style={{ fontSize: '0.46rem', fontWeight: 800, marginTop: '0.06rem' }}>{save.pet.name}</div>
+          <div style={{ fontSize: '0.46rem', fontWeight: 800, marginTop: '0.06rem', display: 'flex', alignItems: 'center', gap: '0.14rem' }}>
+            {save.pet.name}
+            <button className="lv-badge" aria-label={`等級 ${prog.lv}`} onClick={() => { play('switch'); openSheet('status'); }}>Lv.{prog.lv}</button>
+          </div>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.22rem' }}>
           <button className="icon-btn" aria-label="設定" onClick={() => { play('switch'); open('settings'); }}><img src={art('icon_settings')} alt="" /></button>
@@ -58,7 +100,7 @@ export default function Home() {
         {/* it floats around the room by itself; asleep or hungry it stays in the middle */}
         <div style={{ position: 'absolute', inset: '0 0 1.6rem 0' }}>
           <Wander active={!face}>
-            <JellyCreature pet={save.pet} width={7.4} face={face} say={say} onTap={onTap} onPet={onPet} onAnnoyed={onAnnoyed} onDizzy={() => speak('頭好暈……')} />
+            <JellyCreature apiRef={jelly} pet={save.pet} width={7.4} face={face} say={say} onTap={onTap} onPet={onPet} onAnnoyed={onAnnoyed} onDizzy={() => speak('頭好暈……')} />
           </Wander>
         </div>
       </div>
@@ -77,6 +119,18 @@ export default function Home() {
         <button className="btn btn-primary btn-sm" style={{ position: 'absolute', left: '0.4rem', bottom: 'calc(0.5rem + var(--tab-overlap))' }} onClick={() => { play('click'); goTab('murmur'); }}>
           ✎ 跟{save.pet.name}說說今天
         </button>
+      )}
+      {levelUp && (
+        <div className="levelup" onClick={closeLevelUp}>
+          <div className="levelup-card" onClick={e => e.stopPropagation()}>
+            <div className="levelup-lv">Lv.{levelUp.lv}</div>
+            <h2>{save.pet.name}跟你更親近了！</h2>
+            {levelUp.items.length > 0
+              ? <p>花牆解鎖了：<b>{levelUp.items.map(x => x.name).join('、')}</b></p>
+              : <p>繼續陪牠說話、餵牠吃東西，會解鎖更多裝飾喔</p>}
+            <button className="btn btn-primary" onClick={closeLevelUp}>好耶！</button>
+          </div>
+        </div>
       )}
       <style>{`@keyframes wiggle { 0%,80%,100% { transform: rotate(0); } 85% { transform: rotate(-8deg); } 90% { transform: rotate(7deg); } 95% { transform: rotate(-4deg); } }`}</style>
     </section>
@@ -115,6 +169,7 @@ export function StatusSheet() {
   return (
     <Sheet title={`${save.pet.name}的狀態`}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', padding: '0 0.1rem 0.1rem' }}>
+        <LevelBlock save={save} />
         {STAT_KEYS.map(s => {
           const v = Math.round(save.stats[s.key]);
           return (
@@ -130,8 +185,23 @@ export function StatusSheet() {
             </div>
           );
         })}
-        <p className="muted" style={{ fontSize: '0.3rem', textAlign: 'center', margin: '0.15rem 0 0' }}>寫碎碎念、餵食、摸摸牠，都會讓數值變好喔</p>
+        <p className="muted" style={{ fontSize: '0.3rem', textAlign: 'center', margin: '0.15rem 0 0' }}>飽足感會隨時間下降，晚上睡覺會恢復精神。寫碎碎念、餵食、摸摸牠會增加親密度並升級。</p>
       </div>
     </Sheet>
+  );
+}
+
+function LevelBlock({ save }) {
+  const p = levelProgress(save.bond || 0);
+  const next = [...DECOS, ...THEMES].filter(d => d.lv > p.lv).sort((a, b) => a.lv - b.lv)[0];
+  return (
+    <div className="level-block">
+      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
+        <b style={{ fontSize: '0.42rem' }}>Lv.{p.lv}</b>
+        <span className="muted" style={{ fontSize: '0.28rem' }}>{p.max ? '已經是最高等級了！' : `再 ${Math.ceil(p.need - p.into)} 點親密升級`}</span>
+      </div>
+      <div className="level-bar"><div style={{ width: `${Math.round(p.pct * 100)}%` }} /></div>
+      {next && <div className="muted" style={{ fontSize: '0.28rem', marginTop: '0.06rem' }}>Lv.{next.lv} 解鎖：{next.name}</div>}
+    </div>
   );
 }

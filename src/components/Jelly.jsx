@@ -152,6 +152,13 @@ export default function JellyCreature({ pet, width = 6, face = null, say, onTap,
     apiRef.current = {
       perform: (...a) => performRef.current(...a),
       emit: (...a) => emitRef.current(...a),
+      // a knock from outside (phone shaken): the whole body sloshes; k ≈ 1 normal, 2+ hard
+      jolt: (k = 1) => {
+        const sm = sim.current; if (!sm) return;
+        const ax = rand(-1, 1), ay = rand(-0.6, 0.6);
+        for (let i = 0; i < sm.vx.length; i++) { const up = Math.max(0.2, 1 - sm.ry[i]); sm.vx[i] += ax * 2.2 * k * up; sm.vy[i] += ay * 1.6 * k * up; }
+        lastTouch.current = now();
+      },
       // the painted mouth sits at (344, 304) of the 690 x 713 sprite
       mouth: () => { const r = box.current?.getBoundingClientRect(); return r && { x: r.left + r.width * 344 / CREATURE_W, y: r.top + r.height * 304 / CREATURE_H, w: r.width }; },
     };
