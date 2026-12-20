@@ -35,6 +35,16 @@ function Toggle({ on, onChange, label }) {
   );
 }
 
+function screenInfo() {
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:fixed;top:0;left:0;height:100vh;width:0;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);visibility:hidden';
+  document.body.appendChild(probe);
+  const cs = getComputedStyle(probe), vh = probe.offsetHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  const info = `ih ${window.innerHeight}・sh ${window.screen.height}・vh ${Math.round(vh)}・root ${Math.round(document.getElementById('root')?.getBoundingClientRect().height || 0)}・st ${navigator.standalone ? 1 : 0}${window.matchMedia?.('(display-mode: standalone)').matches ? 1 : 0}・safe ${parseFloat(cs.paddingTop)}/${parseFloat(cs.paddingBottom)}`;
+  probe.remove();
+  return info;
+}
+
 export default function SettingsFlow() {
   const { save, update, showToast, resetAll, back } = useApp();
   const [panel, setPanel] = useState(null);
@@ -89,6 +99,8 @@ export default function SettingsFlow() {
         </Section>
         <Section title="關於">
           <Row label="版本"><span className="muted">{VERSION}・{buildId()}（{isNative ? platform : 'web'}）</span></Row>
+          {/* screen-size readout, to sort out layout gaps on phones */}
+          <div className="muted" style={{ fontSize: '0.26rem', textAlign: 'center', padding: '0.1rem' }}>{screenInfo()}</div>
           {!isNative && <Row label="檢查更新" hint="剛推出的新版本，最多約 10 分鐘後才收得到" onClick={async () => {
             play('click'); showToast('檢查中……');
             const r = await checkNow();

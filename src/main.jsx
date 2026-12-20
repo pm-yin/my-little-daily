@@ -11,8 +11,15 @@ watchForUpdates()
 function fitHeight() {
   const standalone = navigator.standalone || window.matchMedia?.('(display-mode: standalone)').matches
   const portrait = window.innerHeight >= window.innerWidth
-  const h = standalone && portrait && /iPhone|iPad|iPod/.test(navigator.userAgent)
-    ? Math.max(window.innerHeight, window.screen.height)
+  // 100vh measured on a probe: on iOS it is the full screen when innerHeight comes up short
+  const probe = document.createElement('div')
+  probe.style.cssText = 'position:fixed;top:0;height:100vh;width:0;visibility:hidden'
+  document.body.appendChild(probe)
+  const vh = probe.offsetHeight
+  probe.remove()
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent))
+  const h = standalone && portrait && ios
+    ? Math.max(window.innerHeight, window.screen.height, vh)
     : window.innerHeight
   document.documentElement.style.setProperty('--root-h', `${h}px`)
 }
