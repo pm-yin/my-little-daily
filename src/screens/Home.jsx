@@ -106,7 +106,7 @@ export default function Home() {
           <Wander active={!face}>
             {use3d
               ? <Suspense fallback={<div style={{ width: '7.4rem', height: '8.3rem' }} />}>
-                  <Creature3D apiRef={jelly} pet={save.pet} width={7.4} face={face} say={say} onTap={onTap} onPet={onPet} onAnnoyed={onAnnoyed} onDizzy={() => speak('頭好暈……')} onFail={() => setNo3d(true)} />
+                  <Creature3D apiRef={jelly} pet={save.pet} mood={save.stats.mood} width={7.4} face={face} say={say} onTap={onTap} onPet={onPet} onAnnoyed={onAnnoyed} onDizzy={() => speak('頭好暈……')} onFail={() => setNo3d(true)} />
                 </Suspense>
               : <JellyCreature apiRef={jelly} pet={save.pet} width={7.4} face={face} say={say} onTap={onTap} onPet={onPet} onAnnoyed={onAnnoyed} onDizzy={() => speak('頭好暈……')} />}
           </Wander>
