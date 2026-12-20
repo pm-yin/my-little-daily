@@ -28,9 +28,9 @@ body { font-size: 0.42rem; overscroll-behavior: none; }
 #root { position: fixed; top: 0; left: 0; right: 0; height: 100%; display: flex; justify-content: center; }
 /* iPhone home-screen app with the page drawn under the status bar (black-translucent): iOS gives the
    page a height that is short by exactly the status bar, leaving an empty strip at the bottom */
-@media (display-mode: standalone) {
-  #root { height: calc(100% + env(safe-area-inset-top, 0px)); }
-}
+/* (iOS answers navigator.standalone but not the display-mode query, so main.jsx marks the page; there
+   100vh is the whole screen, 874 on a 16 Pro, while 100% is 812) */
+html.ios-app #root { height: 100vh; }
 button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
 input, textarea { font: inherit; color: inherit; }
 img { -webkit-user-drag: none; user-select: none; }
