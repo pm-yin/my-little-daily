@@ -70,7 +70,7 @@ async function makeCardboard(src) {
 }
 
 // bites: how many bites it takes; full: it is already full (one nibble, then it stops)
-export default function FeedScene({ pet, food, bites: BITES = 3, full = false, onFinished, use3d: want3d = true, mood }) {
+export default function FeedScene({ pet, food, guess, bites: BITES = 3, full = false, onFinished, use3d: want3d = true, mood }) {
   const [no3d, setNo3d] = useState(false);
   const use3d = want3d && !no3d;
   const scene = useRef(null);
@@ -89,6 +89,17 @@ export default function FeedScene({ pet, food, bites: BITES = 3, full = false, o
   const [say, setSay] = useState('');
   const [camera, setCamera] = useState(false);
   const bitesRef = useRef(0);
+
+  // the creature says what the drawing is, once it has guessed (before the first bite only)
+  useEffect(() => {
+    if (!guess) return undefined;
+    let alive = true;
+    guess.then(r => {
+      if (!alive || r === null || full || bitesRef.current > 0) return;   // null: the model could not run, stay quiet
+      setSay(r.zh ? `這是${r.zh}對吧？看起來好好吃！` : '這是什麼呢？看起來好好吃！');
+    });
+    return () => { alive = false; };
+  }, [guess, full]);
 
   // build the cardboard food and put it up and to the side
   useEffect(() => {
@@ -281,7 +292,7 @@ export default function FeedScene({ pet, food, bites: BITES = 3, full = false, o
           <button className="btn btn-sm btn-ghost" onClick={autoFeed}>直接餵牠</button>
         </div>
       )}
-      <button className="feed-cam" aria-label={camera ? '改用房間背景' : '用相機當背景'} onClick={() => { play('click'); setCamera(v => !v); }}>{camera ? '🏠' : '📷'}</button>
+      <button className={`feed-cam ${camera ? 'on' : ''}`} aria-label={camera ? '關掉 AR，改用房間背景' : '開啟 AR，用相機當背景'} aria-pressed={camera} onClick={() => { play('click'); setCamera(v => !v); }}>AR</button>
     </div>
   );
 }

@@ -144,6 +144,9 @@ img { -webkit-user-drag: none; user-select: none; }
 .wall-stage { position: relative; flex: 1; overflow: hidden; touch-action: none; border-radius: 0.3rem; }
 .zoom-reset { position: absolute; right: 0.15rem; top: 0.15rem; padding: 0.06rem 0.22rem; border-radius: 0.3rem; background: rgba(255, 252, 247, .92); box-shadow: var(--shadow); font-size: 0.3rem; font-weight: 700; color: var(--brown); }
 .wall-item { position: absolute; filter: drop-shadow(0 0.06rem 0.07rem rgba(90, 58, 46, .28)); }
+/* lit from the upper left: a soft light on the wall, and the flowers a little brighter and richer */
+.wallboard::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 60% 45% at 25% 10%, rgba(255, 250, 235, .75), transparent 70%); }
+.wall-item .flower { filter: brightness(1.12) saturate(1.22) contrast(1.06); }
 .wall-item .flower { pointer-events: none; }
 .wall-item.on::after { content: ""; position: absolute; inset: -0.08rem; border: 0.04rem dashed #d9774f; border-radius: 50%; pointer-events: none; }
 .wall-empty { position: absolute; inset: 0 0 20% 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.15rem; font-size: 0.34rem; color: var(--brown-2); text-align: center; padding: 0 0.6rem; }
@@ -192,7 +195,8 @@ img { -webkit-user-drag: none; user-select: none; }
 @keyframes crumb-fall { to { transform: translate(var(--dx), 1.6rem) rotate(200deg); opacity: 0; } }
 .feed-hint { position: absolute; left: 0; right: 0; top: 0.25rem; display: flex; justify-content: center; align-items: center; gap: 0.2rem; font-size: 0.34rem; font-weight: 700; color: var(--brown); z-index: 4; }
 .feed-hint span { background: rgba(255, 252, 247, .92); padding: 0.08rem 0.26rem; border-radius: 0.3rem; box-shadow: var(--shadow); }
-.feed-cam { position: absolute; right: 0.2rem; bottom: 0.2rem; width: 0.9rem; height: 0.9rem; border-radius: 50%; background: rgba(255, 252, 247, .9); box-shadow: var(--shadow); font-size: 0.42rem; z-index: 4; }
+.feed-cam { position: absolute; right: 0.2rem; bottom: 0.2rem; height: 0.9rem; min-width: 0.9rem; padding: 0 0.3rem; border-radius: 0.45rem; background: rgba(255, 252, 247, .92); color: #986030; font-size: 0.36rem; font-weight: 800; letter-spacing: 0.04em; box-shadow: var(--shadow), 0 0 0 0.03rem #e8c9ae; z-index: 4; }
+.feed-cam.on { background: #ef8a57; color: #fff; box-shadow: var(--shadow), 0 0 0 0.03rem #fff; }
 
 /* drawing tools */
 .drawpad-live { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
@@ -282,14 +286,21 @@ img, button, .icon-btn, .tabbar, .jelly, .creature3d {
 
 /* "I'm hungry" bubble over its head: tap to feed */
 .hungry-bubble {
-  position: absolute; left: 50%; top: -0.2rem; transform: translateX(-50%); z-index: 6; white-space: nowrap;
-  background: #fffdf8; color: #8a5a3e; font-weight: 800; font-size: 0.34rem; padding: 0.12rem 0.3rem;
-  border-radius: 0.3rem; box-shadow: var(--shadow), 0 0 0 0.03rem #f0d9c2; animation: hungry-bob 1.6s ease-in-out infinite;
+  position: absolute; left: 50%; top: -0.7rem; transform: translateX(-50%); z-index: 6; white-space: nowrap; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; gap: 0.06rem;
+  background: linear-gradient(180deg, #ffb584, #ef8a57); color: #fff; font-weight: 800; font-size: 0.34rem; padding: 0.14rem 0.32rem 0.12rem;
+  border: 0.03rem solid #fff; border-radius: 0.34rem; box-shadow: 0 0.08rem 0.16rem rgba(200, 96, 50, .35); animation: hungry-bob 1.6s ease-in-out infinite;
+}
+.hungry-bubble::before {   /* a ring that keeps pulsing outward: this one can be pressed */
+  content: ""; position: absolute; inset: -0.06rem; border-radius: inherit; border: 0.03rem solid #ef8a57; pointer-events: none;
+  animation: hungry-ping 1.8s ease-out infinite;
 }
 .hungry-bubble::after {
-  content: ""; position: absolute; left: 50%; bottom: -0.1rem; width: 0.2rem; height: 0.2rem; background: #fffdf8;
-  transform: translateX(-50%) rotate(45deg); box-shadow: 0.03rem 0.03rem 0 #f0d9c2;
+  content: ""; position: absolute; left: 50%; bottom: -0.12rem; width: 0.22rem; height: 0.22rem; background: #ef8a57;
+  transform: translateX(-50%) rotate(45deg); border-right: 0.03rem solid #fff; border-bottom: 0.03rem solid #fff;
 }
+.hungry-cta { background: #fff; color: #d9703f; border-radius: 0.2rem; padding: 0.02rem 0.2rem; font-size: 0.26rem; font-weight: 800; }
+@keyframes hungry-ping { 0% { opacity: .9; transform: scale(1); } 100% { opacity: 0; transform: scale(1.22); } }
 @keyframes hungry-bob { 0%, 100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, -0.08rem); } }
 
 /* flower kind picker on the paint page */

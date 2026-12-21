@@ -5,6 +5,7 @@ import { DrawPad, DrawTools, Flow, Palette } from '../components/ui';
 import { art } from '../lib/art';
 import { bakeCreature, CREATURE_W, CREATURE_H } from '../lib/creatureArt';
 import FeedScene from './FeedScene';
+import { identifyFood } from '../lib/recognize';
 const Creature3D = lazy(() => import('../components/Creature3D'));
 import { play } from '../lib/sound';
 import { shareImage, tap } from '../lib/platform';
@@ -86,6 +87,7 @@ export function FeedFlow({ params = {} }) {
   const [size, setSize] = useState(22);
   const [opacity, setOpacity] = useState(1);
   const [food, setFood] = useState(null);
+  const [guess, setGuess] = useState(null);   // what the drawing is, guessed on the phone
   const [outcome] = useState(() => feedOutcome(save.stats, save.days[today]?.feeds || 0));
   const pad = useRef(null);
   const name = save.pet.name;
@@ -93,7 +95,8 @@ export function FeedFlow({ params = {} }) {
 
   const submit = () => {
     if (pad.current.isEmpty()) return;
-    setFood(pad.current.toDataURL(256));
+    const url = pad.current.toDataURL(256);
+    setFood(url); setGuess(identifyFood(url));
     setStep('eating'); play('click'); tap();
   };
   const finished = () => {
@@ -144,7 +147,7 @@ export function FeedFlow({ params = {} }) {
     <Flow title={step !== 'done' ? '開動囉～' : outcome.full ? '吃不下了～' : '太棒了！'} sub={step === 'done' ? null : `${name}在等你餵牠`}
       onBack={step === 'done' ? back : () => setStep('draw')}
       actions={step === 'done' && <button className="btn btn-primary" onClick={() => { play('click'); back(); }}>{hungry ? '完成任務' : '回到小屋'}</button>}>
-      <FeedScene pet={save.pet} food={food} bites={outcome.bites} full={outcome.full} onFinished={finished} use3d={save.settings.creature3d !== false} mood={save.stats.mood} />
+      <FeedScene pet={save.pet} food={food} guess={guess} bites={outcome.bites} full={outcome.full} onFinished={finished} use3d={save.settings.creature3d !== false} mood={save.stats.mood} />
       {step === 'done' && (
         <p style={{ textAlign: 'center', fontSize: '0.4rem', margin: '0.2rem' }}>
           {outcome.full ? `${name}只咬了一小口就飽了。親密度 +${outcome.intimacy}` : `牠很喜歡你做的食物！飽足感 +${outcome.fullness}・親密度 +${outcome.intimacy}`}

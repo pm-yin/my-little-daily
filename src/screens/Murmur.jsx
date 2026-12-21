@@ -8,14 +8,18 @@ import { play } from '../lib/sound';
 import { flowerCount, unlockedAt } from '../lib/decor';
 import { addAffection } from '../lib/game';
 
-function SwipeItem({ m, onDelete }) {
+function SwipeItem({ m, onDelete, onEdit }) {
   const [x, setX] = useState(0);
   const [dragging, setDragging] = useState(false);
   const drag = useRef(null);
-  const OPEN = -1.6; // rem
+  const OPEN = -3.1; // rem (two buttons: edit, then delete)
   const remPx = () => parseFloat(getComputedStyle(document.documentElement).fontSize);
   return (
     <div style={{ position: 'relative', margin: '0 0 0.2rem' }}>
+      <button aria-label="編輯" onClick={() => { setX(0); onEdit(); }}
+        style={{ position: 'absolute', right: '1.5rem', top: 0, bottom: 0, width: '1.5rem', display: 'grid', placeItems: 'center', background: '#f3d9bf', borderRadius: '0.5rem 0 0 0.5rem' }}>
+        <svg viewBox="0 0 24 24" width="48%" fill="none" stroke="#986030" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z" /><path d="m13.5 6.5 4 4" /></svg>
+      </button>
       <button aria-label="刪除" onClick={onDelete}
         style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: '1.5rem', display: 'grid', placeItems: 'center' }}>
         <img src={art('icon_trash')} alt="" style={{ width: '0.5rem' }} />
@@ -45,6 +49,8 @@ export default function Murmur() {
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
   const [confirm, setConfirm] = useState(null);
+  const [editing, setEditing] = useState(null);
+  const [editText, setEditText] = useState('');
 
   const submit = () => {
     const t = text.trim();
@@ -52,6 +58,14 @@ export default function Murmur() {
     play('click');
     updateDay(today, d => { d.murmurs.push({ id: Date.now(), time: timeLabel(), text: t }); });
     setText('');
+  };
+
+  const saveEdit = () => {
+    const t = editText.trim();
+    if (!t || !editing) return;
+    play('click');
+    updateDay(today, d => { const it = d.murmurs.find(x => x.id === editing.id); if (it) it.text = t; });
+    setEditing(null);
   };
 
   const organize = async (useAI) => {
@@ -134,8 +148,8 @@ export default function Murmur() {
       <div style={{ textAlign: 'center', fontSize: '0.38rem', margin: '0.3rem 0 0.15rem' }}>~ 碎碎念紀錄 ~</div>
       <div className="scroll" style={{ padding: '0 0.48rem' }}>
         {day.murmurs.length === 0 && <p className="muted" style={{ textAlign: 'center', fontSize: '0.34rem', marginTop: '0.4rem' }}>今天還沒有紀錄，隨手寫一句吧</p>}
-        {day.murmurs.map(m => <SwipeItem key={m.id} m={m} onDelete={() => { play('click'); setConfirm(m); }} />)}
-        {day.murmurs.length > 0 && <p className="muted" style={{ textAlign: 'center', fontSize: '0.3rem' }}>← 往左滑可以刪除</p>}
+        {day.murmurs.map(m => <SwipeItem key={m.id} m={m} onDelete={() => { play('click'); setConfirm(m); }} onEdit={() => { play('click'); setEditText(m.text); setEditing(m); }} />)}
+        {day.murmurs.length > 0 && <p className="muted" style={{ textAlign: 'center', fontSize: '0.3rem' }}>← 往左滑可以編輯或刪除</p>}
       </div>
       <div className="actions">
         {adding && <button className="btn btn-ghost" onClick={() => { play('back'); setAdding(false); }}>取消</button>}
@@ -147,6 +161,16 @@ export default function Murmur() {
           <div style={{ display: 'flex', gap: '0.25rem' }}>
             <button className="btn btn-ghost" onClick={() => { play('back'); setConfirm(null); }}>取消</button>
             <button className="btn btn-peach" onClick={() => { play('discard'); updateDay(today, d => { d.murmurs = d.murmurs.filter(x => x.id !== confirm.id); }); setConfirm(null); }}>刪除</button>
+          </div>
+        </Sheet>
+      )}
+      {editing && (
+        <Sheet title="修改這則碎碎念" onClose={() => setEditing(null)}>
+          <textarea value={editText} onChange={e => setEditText(e.target.value)} maxLength={200}
+            style={{ width: '100%', boxSizing: 'border-box', minHeight: '2.2rem', resize: 'none', borderRadius: '0.25rem', border: '0.02rem solid #e6cdb8', padding: '0.18rem', fontSize: '0.38rem', outline: 'none', background: '#fff', marginBottom: '0.3rem' }} />
+          <div style={{ display: 'flex', gap: '0.25rem' }}>
+            <button className="btn btn-ghost" onClick={() => { play('back'); setEditing(null); }}>取消</button>
+            <button className="btn btn-primary" disabled={!editText.trim()} onClick={saveEdit}>儲存</button>
           </div>
         </Sheet>
       )}

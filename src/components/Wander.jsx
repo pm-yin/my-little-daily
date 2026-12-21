@@ -21,6 +21,7 @@ export default function Wander({ active = true, range = { x: 0.2, up: 0.2, down:
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     const st = {
       x: 0, y: 0, tilt: 0,            // current offset (fractions of the area) and lean
+      level: 0, levelTo: 0,           // counter-lean against the phone's tilt, so it stays upright
       flight: null,                   // { from, to, ctrl, t0, dur, wob }
       nextAt: performance.now() + rand(3000, 6000),
       heldUntil: 0,
@@ -35,6 +36,8 @@ export default function Wander({ active = true, range = { x: 0.2, up: 0.2, down:
         return true;
       },
       busy: () => !!st.stunt,
+      // the phone's left/right tilt in degrees: it leans the other way so it stays level with the ground
+      setLevel: g => { st.levelTo = -clamp(g, -40, 40); },
       // carried by two fingers: follows them, then stays put a while
       moveBy: (dx, dy) => {
         if (st.stunt) return;
@@ -120,8 +123,9 @@ export default function Wander({ active = true, range = { x: 0.2, up: 0.2, down:
       // lean into the direction of travel, settle back when hovering
       st.tilt += (clamp(vx * 1600, -12, 12) - st.tilt) * 0.08;
       if (Math.abs(st.tilt) < 0.01) st.tilt = 0;
+      st.level += (st.levelTo - st.level) * 0.12;
       const s = s0(st);   // higher up = a bit further away
-      body.current.style.transform = `translate(${st.x * r.width}px, ${st.y * r.height}px) rotate(${st.tilt}deg) scale(${s})`;
+      body.current.style.transform = `translate(${st.x * r.width}px, ${st.y * r.height}px) rotate(${st.tilt + st.level}deg) scale(${s})`;
     };
     raf = requestAnimationFrame(frame);
     return () => { cancelAnimationFrame(raf); el.removeEventListener('pointerdown', hold, true); };

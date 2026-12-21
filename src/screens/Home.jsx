@@ -80,9 +80,11 @@ export default function Home() {
     if (!shakeOn) return undefined;
     let since = 0, sideNow = 0, last = 0;
     return onTilt(g => {
-      const side = g > 25 ? 1 : g < -25 ? -1 : 0, t = performance.now();
+      wander.current?.setLevel(g);   // a slight tilt: it stays upright against the ground
+      // only a firm, held tilt counts as a dash (a lazy lean does not)
+      const side = g > 50 ? 1 : g < -50 ? -1 : 0, t = performance.now();
       if (side !== sideNow) { sideNow = side; since = t; return; }
-      if (side && t - since > 450 && t - last > 4500 && !wander.current?.busy()) { last = t; dashRef.current(side); }
+      if (side && t - since > 1200 && t - last > 8000 && !wander.current?.busy()) { last = t; since = t; dashRef.current(side); }
     });
   }, [shakeOn]);
   const taps = useRef([]);
@@ -153,7 +155,8 @@ export default function Home() {
           <Wander active={!face} apiRef={wander} onBonk={onBonk} onUp={onUp}>
             {hungry && (
               <button className="hungry-bubble" onClick={e => { e.stopPropagation(); play('switch'); open('feed', { ask: true }); }}>
-                肚子餓了……
+                <span>肚子餓了……</span>
+                <span className="hungry-cta">點一下餵牠 ›</span>
               </button>
             )}
             {use3d
