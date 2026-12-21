@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useApp } from '../lib/store';
-import { MOODS, PAINT_COLORS, shortDate, newDay, feedOutcome, HUNGRY_BELOW, addAffection, FLOWER_TYPES, flowerTypeOf } from '../lib/game';
+import { PAINT_COLORS, shortDate, newDay, feedOutcome, HUNGRY_BELOW, addAffection, FLOWER_TYPES, flowerTypeOf } from '../lib/game';
 import { DrawPad, DrawTools, Flow, Palette } from '../components/ui';
 import { art } from '../lib/art';
 import { bakeCreature, CREATURE_W, CREATURE_H } from '../lib/creatureArt';
@@ -21,7 +21,6 @@ export function PaintFlow({ params }) {
   const [size, setSize] = useState(26);
   const [opacity, setOpacity] = useState(0.7);
   const [tool, setTool] = useState('pen');
-  const base = MOODS[day.mood]?.color;
   // which flower: the day's own, or another one picked here (a new kind starts unpainted)
   const savedType = flowerTypeOf({ ...day, key });
   const [type, setType] = useState(savedType);
@@ -38,10 +37,9 @@ export function PaintFlow({ params }) {
     );
   }
   const save_ = () => {
-    // painted layer = mood tint + strokes, multiplied over the white flower when shown
+    // painted layer = the strokes only, multiplied over the white flower when shown
     const out = document.createElement('canvas'); out.width = out.height = 512;
     const g = out.getContext('2d');
-    if (!keepPaint && base) { g.globalAlpha = 0.75; g.fillStyle = base; g.fillRect(0, 0, 512, 512); g.globalAlpha = 1; }
     g.drawImage(pad.current.canvas, 0, 0, 512, 512);
     const url = out.toDataURL('image/png');
     updateDay(key, (d, s) => { d.flower = { painted: url, paintedAt: Date.now(), type }; s.stats.mood = Math.min(100, s.stats.mood + 5); });
@@ -56,7 +54,6 @@ export function PaintFlow({ params }) {
       <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 0 }}>
         <div style={{ position: 'relative', width: '8rem', height: `${8 * 945 / 890}rem`, maxHeight: '100%' }}>
           <img src={MASK} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} draggable="false" />
-          {base && !keepPaint && <div style={{ position: 'absolute', inset: 0, background: base, opacity: .75, WebkitMask: `url(${MASK}) center / 100% 100% no-repeat`, mask: `url(${MASK}) center / 100% 100% no-repeat`, mixBlendMode: 'multiply' }} />}
           <DrawPad key={type} padRef={pad} color={color} size={size} opacity={opacity} tool={tool} maskUrl={MASK} initial={keepPaint || undefined} style={{ position: 'absolute', inset: 0 }} />
         </div>
       </div>

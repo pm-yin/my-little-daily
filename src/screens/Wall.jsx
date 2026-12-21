@@ -138,7 +138,7 @@ function MoodCalendar() {
             const day = save.days[k];
             return (
               <>
-                {day?.finished ? <Flower day={day} size={0.95} /> : <div style={{ width: '0.95rem', height: '1rem', display: 'grid', placeItems: 'center' }}>
+                {day?.finished ? <Flower day={day} size={0.95} moodTint /> : <div style={{ width: '0.95rem', height: '1rem', display: 'grid', placeItems: 'center' }}>
                   {k === dayKey() ? <img src={art('sprout')} alt="" style={{ width: '0.7rem', opacity: .8 }} /> : <span style={{ width: '0.12rem', height: '0.12rem', borderRadius: '50%', background: '#e3d3c3' }} />}
                 </div>}
                 <span style={{ fontSize: '0.26rem', color: 'var(--brown-2)' }}>{d}</span>

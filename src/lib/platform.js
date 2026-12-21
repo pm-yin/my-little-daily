@@ -84,7 +84,15 @@ export async function shareText(text, filename) {
     await Share.share({ files: [saved.uri] });
     return;
   }
-  downloadDataUrl('data:application/json;charset=utf-8,' + encodeURIComponent(text), filename);
+  // web: a Blob (a data: URL of a big backup is too long for some browsers and fails silently)
+  const file = new File([text], filename, { type: 'application/json' });
+  if (navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: filename }); return; }
+    catch (e) { if (e.name === 'AbortError') return; }   // closed the share sheet
+  }
+  const url = URL.createObjectURL(file);
+  downloadDataUrl(url, filename);
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
 // ---- daily reminder (local notification, no server needed)

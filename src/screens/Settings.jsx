@@ -81,7 +81,7 @@ export default function SettingsFlow() {
           <Row label="用 AI 整理日記" hint={save.settings.aiConsent ? '碎碎念會傳送到 AI 服務整理' : '只在手機上做簡單整理'}>
             <Toggle label="用 AI 整理日記" on={!!save.settings.aiConsent} onChange={v => set('aiConsent', v)} />
           </Row>
-          <Row label="匯出我的資料" hint="下載一份 JSON 備份" onClick={async () => { play('click'); await shareText(JSON.stringify(save, null, 2), `my-little-daily-${new Date().toISOString().slice(0, 10)}.json`); }} />
+          <Row label="匯出我的資料" hint="下載一份 JSON 備份" onClick={async () => { play('click'); try { await shareText(JSON.stringify(save, null, 2), `my-little-daily-${new Date().toISOString().slice(0, 10)}.json`); } catch { showToast('匯出失敗，請再試一次'); } }} />
           <Row label="匯入備份" hint="選一份之前匯出的 JSON 檔" onClick={() => { play('click'); importFile.current?.click(); }} />
           <input ref={importFile} type="file" accept="application/json,.json" hidden onChange={importBackup} />
           <Row label="隱私權政策" onClick={() => setPanel('privacy')} />

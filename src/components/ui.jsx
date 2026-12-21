@@ -32,8 +32,10 @@ export function Creature({ pet, width = 6.9, className = '', style, onTap, say }
 }
 
 // ---------------------------------------------------------------- flower of a day
-export function Flower({ day, size = 2, className = '', style }) {
-  const color = day && day.mood ? MOODS[day.mood]?.color : null;
+// moodTint: tint an unpainted flower with its day's mood colour (the mood calendar only). Otherwise a
+// flower is white until the player paints it; the shade layer gives the white petals some light.
+export function Flower({ day, size = 2, className = '', style, moodTint = false }) {
+  const color = moodTint && day && day.mood ? MOODS[day.mood]?.color : null;
   const bud = !day || !day.finished;
   const type = flowerTypeOf(day);
   const m = `url(${art(`flower_${type}`)}) center / 100% 100% no-repeat`;
@@ -43,6 +45,7 @@ export function Flower({ day, size = 2, className = '', style }) {
       <img src={art(`flower_${type}`)} alt="" draggable="false" />
       {color && !day.flower?.painted && <div className="tint" style={{ background: color, opacity: .75, ...mask }} />}
       {day?.flower?.painted && <img className="paint" src={day.flower.painted} alt="" draggable="false" style={mask} />}
+      <div className="shade" style={mask} />
     </div>
   );
 }

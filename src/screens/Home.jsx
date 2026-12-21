@@ -12,6 +12,7 @@ import { art } from '../lib/art';
 import { unlockedAtLevel, DECOS, THEMES } from '../lib/decor';
 import { play } from '../lib/sound';
 import { tap } from '../lib/platform';
+import { proactiveLine } from '../lib/lines';
 
 const IDLE_LINES = ['今天也慢慢來就好', '我在這裡陪你喔', '摸摸我～', '要不要一起發呆？', '今天的天氣好舒服'];
 
@@ -19,6 +20,8 @@ export default function Home() {
   const { save, update, today, open, openSheet, goTab } = useApp();
   const [say, setSay] = useState(null);
   const sayTimer = useRef(null);
+  const lastSpoke = useRef(0);      // when it last said something
+  const lastTouch = useRef(0);   // when you last touched it or the room (set on the first touch)
   const tasks = todayTasks(save);
   const pending = tasks.filter(t => !t.done && !t.locked).length;
   const day = save.days[today] || newDay(today);
@@ -31,7 +34,7 @@ export default function Home() {
     return '今天也慢慢來就好';
   }, [save.stats.fullness, save.stats.energy, day.finished, day.murmurs.length]);
 
-  const speak = line => { clearTimeout(sayTimer.current); setSay(line); sayTimer.current = setTimeout(() => setSay(null), 1800); };
+  const speak = (line, ms = 1800) => { clearTimeout(sayTimer.current); setSay(line); lastSpoke.current = performance.now(); sayTimer.current = setTimeout(() => setSay(null), ms); };
   const cheer = n => update(s => { addAffection(s, n, 'pet'); s.stats.mood = Math.min(100, s.stats.mood + n); return s; });
   const hour = new Date().getHours();
   const night = hour >= 23 || hour < 6;
@@ -89,6 +92,7 @@ export default function Home() {
   }, [shakeOn]);
   const taps = useRef([]);
   const roomTap = e => {
+    lastTouch.current = performance.now();
     if (e.target.closest('button, .jelly, .creature3d, .tabbar, .speech, .sheet')) return;
     const side = wander.current?.side(e.clientX); if (!side) return;
     const t = performance.now();
@@ -104,10 +108,26 @@ export default function Home() {
   };
   const onUp = () => { jelly.current?.perform('wiggle', [['cry', 0], ['happy', 1.2]], null, 0.6); speak('好痛……下次小心一點'); };
 
-  const onTap = () => { askShake(); speak(IDLE_LINES[Math.floor(Math.random() * IDLE_LINES.length)]); cheer(0.5); };
-  const onPet = () => { askShake(); speak('好舒服～'); cheer(1); };
+  const onTap = () => { lastTouch.current = performance.now(); askShake(); speak(IDLE_LINES[Math.floor(Math.random() * IDLE_LINES.length)]); cheer(0.5); };
+  const onPet = () => { lastTouch.current = performance.now(); askShake(); speak('好舒服～'); cheer(1); };
   const onAnnoyed = () => speak('不要一直拉我啦！');
   const prog = levelProgress(save.bond || 0);
+
+  // now and then it talks on its own (time of day, how it feels), not only when touched
+  const ctxRef = useRef(null), sayRef = useRef(''), speakRef = useRef(null);
+  useEffect(() => {
+    ctxRef.current = { hour: new Date().getHours(), fullness: save.stats.fullness, energy: save.stats.energy, mood: save.stats.mood, murmurCount: day.murmurs.length, finished: day.finished, asleep: face === 'sleep' };
+    sayRef.current = say; speakRef.current = speak;
+  });
+  useEffect(() => {
+    const id = setInterval(() => {
+      const c = ctxRef.current, now = performance.now();
+      if (!c || c.asleep || document.hidden || sayRef.current || wander.current?.busy()) return;
+      if (now - lastSpoke.current < 20000 || Math.random() > 0.35) return;
+      speakRef.current(proactiveLine({ ...c, idleMs: now - lastTouch.current }), 3000);
+    }, 25000);
+    return () => clearInterval(id);
+  }, []);
   // level up: shown until dismissed (seenLevel catches up then)
   const seen = save.seenLevel || 1;
   const levelUp = prog.lv > seen ? { lv: prog.lv, items: Array.from({ length: prog.lv - seen }, (_, i) => unlockedAtLevel(seen + 1 + i)).flat() } : null;

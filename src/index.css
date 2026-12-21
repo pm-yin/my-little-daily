@@ -146,7 +146,9 @@ img { -webkit-user-drag: none; user-select: none; }
 .wall-item { position: absolute; filter: drop-shadow(0 0.06rem 0.07rem rgba(90, 58, 46, .28)); }
 /* lit from the upper left: a soft light on the wall, and the flowers a little brighter and richer */
 .wallboard::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 60% 45% at 25% 10%, rgba(255, 250, 235, .75), transparent 70%); }
-.wall-item .flower { filter: brightness(1.12) saturate(1.22) contrast(1.06); }
+.wall-item .flower { filter: brightness(1.04) saturate(1.1) contrast(1.06); }
+/* light from the upper left, shading toward the lower right: keeps white flowers readable */
+.flower .shade { pointer-events: none; background: radial-gradient(ellipse 62% 52% at 30% 22%, rgba(255, 255, 255, .7), rgba(255, 255, 255, 0) 70%), linear-gradient(155deg, rgba(255, 255, 255, 0) 45%, rgba(120, 80, 60, .2) 100%); }
 .wall-item .flower { pointer-events: none; }
 .wall-item.on::after { content: ""; position: absolute; inset: -0.08rem; border: 0.04rem dashed #d9774f; border-radius: 50%; pointer-events: none; }
 .wall-empty { position: absolute; inset: 0 0 20% 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.15rem; font-size: 0.34rem; color: var(--brown-2); text-align: center; padding: 0 0.6rem; }

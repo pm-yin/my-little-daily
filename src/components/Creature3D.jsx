@@ -296,6 +296,9 @@ export default function Creature3D({ onMoveBy, pet, mood: moodStat = 70, width =
       const limbHits = ['Arm_L', 'Arm_R', 'Leg_L', 'Leg_R'].map(k => meshes[k]).filter(Boolean);
       const swing = new THREE.Quaternion(), IDQ = new THREE.Quaternion();
       const gTint = new THREE.Color(), WARM = new THREE.Color('#ffc46b'), COOL = new THREE.Color('#8fa8d8'), ROSY = new THREE.Color('#ff9fb4'), WHITE = new THREE.Color('#ffffff');
+      // the belly light's colour by state: asleep blue, hungry amber, sleepy lavender, low blue-grey, happy gold
+      const BED = new THREE.Color('#2f6bff'), HUNGRY_C = new THREE.Color('#ffa84d'), TIRED_C = new THREE.Color('#b8a6ff'), LOW_C = new THREE.Color('#7f9cc8'), GOLD_C = new THREE.Color('#ffd166');
+      const stateWant = new THREE.Color();
       const feelBase = new THREE.Color(), feelWant = new THREE.Color();
       const c = h => new THREE.Color(h);
       const FEEL = {
@@ -488,25 +491,28 @@ export default function Creature3D({ onMoveBy, pet, mood: moodStat = 70, width =
           // what it feels right now (its reaction, else its state) tints the light; it eases from colour to colour
           const base = feelBase.copy(T.belly);
           if (m >= 0.5) base.lerp(WARM, (m - 0.5) * 0.7); else base.lerp(COOL, (0.5 - m) * 1.2);
-          const feel = FEEL[st.mood] || FEEL[st.face];
-          const want = feel ? feelWant.copy(T.belly).lerp(feel, 0.8) : base;
+          const stateCol = st.asleep ? BED : st.face === 'sad' ? HUNGRY_C : st.face === 'yawn' ? TIRED_C : m < 0.35 ? LOW_C : m >= 0.85 ? GOLD_C : null;
+          const cur = stateCol ? stateWant.copy(T.belly).lerp(stateCol, st.asleep ? 1 : 0.85) : base;
+          // a reaction (touch, shake, love...) tints it for a moment on top of the state colour
+          const react = FEEL[st.mood];
+          const want = react ? feelWant.copy(cur).lerp(react, 0.6) : cur;
           if (!T.feel) T.feel = want.clone();
-          T.feel.lerp(want, Math.min(1, dt * (feel ? 4 : 1.5)));
+          T.feel.lerp(want, Math.min(1, dt * (react ? 4 : 2)));
           gTint.copy(T.feel);
           if (g > 0) gTint.lerp(WHITE, Math.min(0.3, g * 0.2)); else gTint.lerp(COOL, Math.min(0.5, -g * 0.6));
           const breathe = 0.5 + 0.5 * Math.sin(t * Math.PI * 2 / (st.asleep ? 4.6 : 3.4));
-          const level = Math.max(0.04, (st.asleep ? 0.12 : 0.18 + 0.32 * m) + 0.06 * breathe + 0.9 * g);
+          const level = Math.max(0.04, (st.asleep ? 0.12 : 0.18 + 0.32 * m) + 0.3 * breathe + 0.9 * g);   // breathes in and out
           T.mats.inner.emissive.copy(gTint);
           T.mats.inner.emissiveIntensity = level;
           T.mats.outer.emissive.copy(gTint).multiplyScalar(Math.max(0, 0.08 + 0.22 * g));
           if (belly) {
             belly.localToWorld(glowAt.copy(bellyCentre));
-            const lv = Math.max(0.05, Math.min(1.25, (st.asleep ? 0.3 : 0.45 + 0.4 * m) + 0.12 * breathe + 0.7 * g));
+            const lv = Math.max(0.05, Math.min(1.25, (st.asleep ? 0.3 : 0.45 + 0.4 * m) + 0.35 * breathe + 0.7 * g));
             halo.position.copy(glowAt); core.position.copy(glowAt);
-            halo.material.color.copy(gTint); core.material.color.copy(gTint).lerp(WHITE, 0.35);
+            halo.material.color.copy(gTint); core.material.color.copy(gTint).lerp(WHITE, st.asleep ? 0.08 : 0.25);
             halo.material.opacity = Math.min(1, 0.55 * lv);
             core.material.opacity = Math.min(1, 0.6 * lv);
-            const hs = glowSize * (0.62 + 0.1 * breathe + 0.18 * Math.max(0, g)), cs = glowSize * (0.4 + 0.05 * breathe + 0.1 * Math.max(0, g));
+            const hs = glowSize * (0.6 + 0.2 * breathe + 0.18 * Math.max(0, g)), cs = glowSize * (0.38 + 0.1 * breathe + 0.1 * Math.max(0, g));
             halo.scale.set(hs, hs, 1); core.scale.set(cs, cs, 1);
           }
         }
