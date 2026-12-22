@@ -12,7 +12,7 @@ import { art } from '../lib/art';
 import { unlockedAtLevel, DECOS, THEMES } from '../lib/decor';
 import { play } from '../lib/sound';
 import { tap } from '../lib/platform';
-import { proactiveLine } from '../lib/lines';
+import { proactiveLine, timeOf } from '../lib/lines';
 
 const IDLE_LINES = ['今天也慢慢來就好', '我在這裡陪你喔', '摸摸我～', '要不要一起發呆？', '今天的天氣好舒服'];
 
@@ -26,13 +26,20 @@ export default function Home() {
   const pending = tasks.filter(t => !t.done && !t.locked).length;
   const day = save.days[today] || newDay(today);
 
+  // the greeting follows the clock too: no goodnight in the morning
+  const hourNow = new Date().getHours();
   const greeting = useMemo(() => {
     if (save.stats.fullness < HUNGRY_BELOW) return '肚子有點餓了……';
     if (save.stats.energy < ENERGY_LOW) return '有點睏了……';
     if (!day.finished && day.murmurs.length === 0) return '今天過得怎麼樣？';
-    if (day.finished) return '今天辛苦了，晚安～';
+    if (day.finished) {
+      const t = timeOf(hourNow);
+      if (t === 'night') return '夜深了，今天辛苦了，晚安～';
+      if (t === 'evening') return '今天辛苦了，晚上好好休息喔';
+      return '今天的花開好了，謝謝你！';
+    }
     return '今天也慢慢來就好';
-  }, [save.stats.fullness, save.stats.energy, day.finished, day.murmurs.length]);
+  }, [save.stats.fullness, save.stats.energy, day.finished, day.murmurs.length, hourNow]);
 
   const speak = (line, ms = 1800) => { clearTimeout(sayTimer.current); setSay(line); lastSpoke.current = performance.now(); sayTimer.current = setTimeout(() => setSay(null), ms); };
   const cheer = n => update(s => { addAffection(s, n, 'pet'); s.stats.mood = Math.min(100, s.stats.mood + n); return s; });

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Component, lazy, Suspense, useEffect, useRef, useState } from 'react';
 import JellyCreature from '../components/Jelly';
 const Creature3D = lazy(() => import('../components/Creature3D'));
 import { bakeCreature } from '../lib/creatureArt';
@@ -124,7 +124,7 @@ export default function FeedScene({ pet, food, guess, bites: BITES = 3, full = f
     if (!camera) return;
     let stream, alive = true;
     navigator.mediaDevices?.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
-      .then(s => { stream = s; if (alive && video.current) video.current.srcObject = s; else s.getTracks().forEach(t => t.stop()); })
+      .then(s => { stream = s; if (alive && video.current) { video.current.srcObject = s; video.current.play?.().catch(() => {}); } else s.getTracks().forEach(t => t.stop()); })
       .catch(() => { if (alive) { setCamera(false); setSay('沒有相機權限，先用房間背景'); } });
     return () => { alive = false; stream?.getTracks().forEach(t => t.stop()); };
   }, [camera]);
@@ -295,4 +295,17 @@ export default function FeedScene({ pet, food, guess, bites: BITES = 3, full = f
       <button className={`feed-cam ${camera ? 'on' : ''}`} aria-label={camera ? '關掉 AR，改用房間背景' : '開啟 AR，用相機當背景'} aria-pressed={camera} onClick={() => { play('click'); setCamera(v => !v); }}>AR</button>
     </div>
   );
+}
+
+// If the feeding screen ever throws (say, while the camera starts), show a note instead of a blank page.
+export class FeedGuard extends Component {
+  constructor(props) { super(props); this.state = { broken: false }; }
+  static getDerivedStateFromError() { return { broken: true }; }
+  componentDidCatch(err) { console.error('feeding screen', err); }
+  render() {
+    if (!this.state.broken) return this.props.children;
+    return <div style={{ flex: 1, display: 'grid', placeItems: 'center', textAlign: 'center', padding: '0.6rem', fontSize: '0.38rem' }}>
+      <p>畫面出了點問題。按上一頁回到小屋，再試一次就好。</p>
+    </div>;
+  }
 }

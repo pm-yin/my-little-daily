@@ -4,7 +4,7 @@ import { PAINT_COLORS, shortDate, newDay, feedOutcome, HUNGRY_BELOW, addAffectio
 import { DrawPad, DrawTools, Flow, Palette } from '../components/ui';
 import { art } from '../lib/art';
 import { bakeCreature, CREATURE_W, CREATURE_H } from '../lib/creatureArt';
-import FeedScene from './FeedScene';
+import FeedScene, { FeedGuard } from './FeedScene';
 import { identifyFood } from '../lib/recognize';
 const Creature3D = lazy(() => import('../components/Creature3D'));
 import { play } from '../lib/sound';
@@ -144,7 +144,7 @@ export function FeedFlow({ params = {} }) {
     <Flow title={step !== 'done' ? '開動囉～' : outcome.full ? '吃不下了～' : '太棒了！'} sub={step === 'done' ? null : `${name}在等你餵牠`}
       onBack={step === 'done' ? back : () => setStep('draw')}
       actions={step === 'done' && <button className="btn btn-primary" onClick={() => { play('click'); back(); }}>{hungry ? '完成任務' : '回到小屋'}</button>}>
-      <FeedScene pet={save.pet} food={food} guess={guess} bites={outcome.bites} full={outcome.full} onFinished={finished} use3d={save.settings.creature3d !== false} mood={save.stats.mood} />
+      <FeedGuard><FeedScene pet={save.pet} food={food} guess={guess} bites={outcome.bites} full={outcome.full} onFinished={finished} use3d={save.settings.creature3d !== false} mood={save.stats.mood} /></FeedGuard>
       {step === 'done' && (
         <p style={{ textAlign: 'center', fontSize: '0.4rem', margin: '0.2rem' }}>
           {outcome.full ? `${name}只咬了一小口就飽了。親密度 +${outcome.intimacy}` : `牠很喜歡你做的食物！飽足感 +${outcome.fullness}・親密度 +${outcome.intimacy}`}

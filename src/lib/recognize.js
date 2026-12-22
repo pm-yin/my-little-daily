@@ -12,7 +12,7 @@ const FOOD_ZH = {
   'head cabbage': '高麗菜', 'corn': '玉米', 'potpie': '派', 'meat loaf': '肉餅', 'guacamole': '酪梨醬',
   'hot pot': '火鍋', 'consomme': '清湯', 'dough': '麵團', 'chocolate sauce': '巧克力醬', 'eggnog': '蛋酒',
 };
-const MIN_SCORE = 0.15;   // how sure the model must be about a food label (sketches score low, so keep it modest)
+const MIN_SCORE = 0.05;   // sketches score low, so accept a food label with a small share of the vote
 
 // the same MobileNet v2 weights, served from Google Storage (the default host is tfhub.dev)
 const MODEL_URL = 'https://storage.googleapis.com/tfjs-models/savedmodel/mobilenet_v2_1.0_224/model.json';
@@ -35,10 +35,23 @@ const loadImg = src => new Promise((res, rej) => { const im = new Image(); im.on
 export async function identifyFood(dataUrl) {
   try {
     const img = await loadImg(dataUrl);
+    // crop to the drawn lines (plus a margin) so the food fills the frame the model looks at
+    const src = document.createElement('canvas'); src.width = img.width; src.height = img.height;
+    const sg = src.getContext('2d', { willReadFrequently: true });
+    sg.drawImage(img, 0, 0);
+    const px = sg.getImageData(0, 0, src.width, src.height).data;
+    let x0 = src.width, y0 = src.height, x1 = -1, y1 = -1;
+    for (let y = 0; y < src.height; y++) for (let x = 0; x < src.width; x++) {
+      if (px[(y * src.width + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    }
+    const pad = 0.12;
+    if (x1 < 0) { x0 = 0; y0 = 0; x1 = src.width - 1; y1 = src.height - 1; }
+    const side = Math.max(x1 - x0, y1 - y0) * (1 + 2 * pad) || 1;
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
     const c = document.createElement('canvas'); c.width = c.height = 224;
     const g = c.getContext('2d');
     g.fillStyle = '#fff'; g.fillRect(0, 0, 224, 224);
-    g.drawImage(img, 0, 0, 224, 224);
+    g.drawImage(src, cx - side / 2, cy - side / 2, side, side, 0, 0, 224, 224);
     const net = await loadModel();
     const preds = await net.classify(c, 10);
     const hit = preds.find(p => FOOD_ZH[p.className.split(',')[0].trim()] && p.probability >= MIN_SCORE);
