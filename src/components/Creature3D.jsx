@@ -743,7 +743,9 @@ export default function Creature3D({ onMoveBy, pet, mood: moodStat = 70, width =
       const n = Math.min(1, Math.hypot(mx, my) / d.w / 0.5), soft = Math.sin(n * Math.PI / 2) * 0.26 * T.scale, len = Math.hypot(mx, my) || 1;
       T.pull = new THREE.Vector3(mx / len * soft, -my / len * soft, 0);
     }
-    if (d.head && !d.petted && d.accH > d.w * 0.5) { d.petted = true; setMood(pick(['love', 'shy'])); play('touch'); haptic(); glowUp(0.8); cb.current.onPet?.(); }
+    if (d.head && !d.petted && d.accH > d.w * 0.5) { d.petted = true; setMood(pick(['love', 'shy'])); play('touch'); haptic(); glowUp(0.8); emitRef.current('heart', 0.5, 0.2, 3); d.heartAt = performance.now(); cb.current.onPet?.(); }
+    // keep stroking the head and little hearts keep floating up from it
+    else if (d.head && d.petted && performance.now() - (d.heartAt || 0) > 380) { d.heartAt = performance.now(); emitRef.current('heart', 0.5, 0.2, 1); }
     if (!d.annoyed && !d.head && Math.hypot(mx, my) > d.w * 0.45) { d.annoyed = true; setMood('annoyed'); glowUp(-0.9); cb.current.onAnnoyed?.(); }
   };
   // a fast flick (finger still moving fast when it lets go) spins it that way

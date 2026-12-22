@@ -58,7 +58,8 @@ export function WallBoard({ items, days, pet, theme, width, selected, onTapItem,
 
 // ---------------------------------------------------------------- tab
 export default function Wall() {
-  const { save, open, today, goTab } = useApp();
+  const { save, open, today, goTab, updateDay } = useApp();
+  useEffect(() => { if (!save.days[today]?.wallVisited) updateDay(today, d => { d.wallVisited = true; }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [view, setView] = useState('wall');
   const todayDone = save.days[today]?.finished;
   const finished = Object.values(save.days).filter(d => d.finished);

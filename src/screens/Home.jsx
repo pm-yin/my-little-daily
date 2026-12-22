@@ -12,12 +12,12 @@ import { art } from '../lib/art';
 import { unlockedAtLevel, DECOS, THEMES } from '../lib/decor';
 import { play } from '../lib/sound';
 import { tap } from '../lib/platform';
-import { proactiveLine, timeOf } from '../lib/lines';
+import { proactiveLine, timeOf, PET_LINES, HELLO_LINES } from '../lib/lines';
 
 const IDLE_LINES = ['今天也慢慢來就好', '我在這裡陪你喔', '摸摸我～', '要不要一起發呆？', '今天的天氣好舒服'];
 
 export default function Home() {
-  const { save, update, today, open, openSheet, goTab } = useApp();
+  const { save, update, updateDay, today, open, openSheet, goTab } = useApp();
   const [say, setSay] = useState(null);
   const sayTimer = useRef(null);
   const lastSpoke = useRef(0);      // when it last said something
@@ -115,25 +115,33 @@ export default function Home() {
   };
   const onUp = () => { jelly.current?.perform('wiggle', [['cry', 0], ['happy', 1.2]], null, 0.6); speak('好痛……下次小心一點'); };
 
-  const onTap = () => { lastTouch.current = performance.now(); askShake(); speak(IDLE_LINES[Math.floor(Math.random() * IDLE_LINES.length)]); cheer(0.5); };
-  const onPet = () => { lastTouch.current = performance.now(); askShake(); speak('好舒服～'); cheer(1); };
+  const onTap = () => { lastTouch.current = performance.now(); askShake(); updateDay(today, d => { d.taps = (d.taps || 0) + 1; }); speak(IDLE_LINES[Math.floor(Math.random() * IDLE_LINES.length)]); cheer(0.5); };
+  const onPet = () => { lastTouch.current = performance.now(); askShake(); updateDay(today, d => { d.pets = (d.pets || 0) + 1; }); speak(PET_LINES[Math.floor(Math.random() * PET_LINES.length)]); cheer(1); };
   const onAnnoyed = () => speak('不要一直拉我啦！');
   const prog = levelProgress(save.bond || 0);
 
   // now and then it talks on its own (time of day, how it feels), not only when touched
   const ctxRef = useRef(null), sayRef = useRef(''), speakRef = useRef(null);
   useEffect(() => {
-    ctxRef.current = { hour: new Date().getHours(), fullness: save.stats.fullness, energy: save.stats.energy, mood: save.stats.mood, murmurCount: day.murmurs.length, finished: day.finished, asleep: face === 'sleep' };
+    ctxRef.current = { hour: new Date().getHours(), fullness: save.stats.fullness, energy: save.stats.energy, mood: save.stats.mood, murmurCount: day.murmurs.length, finished: day.finished, asleep: face === 'sleep', murmurText: day.murmurs.map(m => m.text).join(' ') };
     sayRef.current = say; speakRef.current = speak;
   });
   useEffect(() => {
     const id = setInterval(() => {
       const c = ctxRef.current, now = performance.now();
       if (!c || c.asleep || document.hidden || sayRef.current || wander.current?.busy()) return;
-      if (now - lastSpoke.current < 20000 || Math.random() > 0.35) return;
-      speakRef.current(proactiveLine({ ...c, idleMs: now - lastTouch.current }), 3000);
-    }, 25000);
+      if (now - lastSpoke.current < 12000 || Math.random() > 0.75) return;
+      speakRef.current(proactiveLine({ ...c, idleMs: now - lastTouch.current }), 4200);
+    }, 10000);
     return () => clearInterval(id);
+  }, []);
+  // a hello when you come in (and a line from its own mood a moment later)
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const c = ctxRef.current; if (!c || c.asleep) return;
+      speakRef.current(Math.random() < 0.5 ? HELLO_LINES[Math.floor(Math.random() * HELLO_LINES.length)] : proactiveLine(c), 4200);
+    }, 2500);
+    return () => clearTimeout(t);
   }, []);
   // level up: shown until dismissed (seenLevel catches up then)
   const seen = save.seenLevel || 1;
@@ -234,6 +242,8 @@ export function LetterSheet() {
     play('click');
     if (t.locked) { showToast('先完成今天的碎碎念喔'); return; }
     if (t.go === 'murmur') goTab('murmur');
+    else if (t.go === 'wall') goTab('wall');
+    else if (!t.go) closeSheet();   // stays in the room
     else { closeSheet(); open(t.go, { key: undefined }); }
   };
   return (

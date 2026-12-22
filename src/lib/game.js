@@ -165,5 +165,8 @@ export function todayTasks(save) {
     { id: 'murmur', title: '跟我說說今天', desc: '寫下幾句碎碎念，晚上我幫你整理成日記。', done: day.finished, go: 'murmur' },
     { id: 'feed', title: '今天一起吃點東西吧！', desc: '肚子有點空空的……畫一份食物給我好嗎？', done: !!day.fedAt || save.stats.fullness >= HUNGRY_BELOW, go: 'feed' },
     { id: 'paint', title: '幫今天的花上色', desc: day.finished ? '今天的心情長成一朵花了，幫它塗上顏色吧！' : '先完成今天的碎碎念，花才會長出來喔。', done: !!(day.flower && day.flower.painted), go: 'paint', locked: !day.finished },
+    { id: 'pet', title: '摸摸牠三次', desc: '輕輕摸摸頭頂，牠會開心到冒出小愛心。', done: (day.pets || 0) >= 3, go: null },
+    { id: 'tap', title: '戳戳牠五下', desc: '點一點牠，看看會有什麼反應。', done: (day.taps || 0) >= 5, go: null },
+    { id: 'wall', title: '去花牆看看', desc: '看看你的花朵們都長得怎麼樣。', done: !!day.wallVisited, go: 'wall' },
   ];
 }
